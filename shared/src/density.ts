@@ -13,6 +13,7 @@ const DENSITIES: [number, string[]][] = [
   [0.92, ['oil', 'olive oil', 'extra virgin olive oil', 'vegetable oil', 'canola oil', 'sunflower oil', 'coconut oil',
     'olej', 'oleje', 'olivovy olej', 'olivoveho oleje', 'slunecnicovy olej', 'repkovy olej']],
   [0.96, ['butter', 'maslo', 'masla']],
+  [0.92, ['lard', 'shortening', 'sadlo', 'sadla', 'vepove sadlo', 'vepoveho sadla', 'husi sadlo']],
   [0.53, ['flour', 'all-purpose flour', 'all purpose flour', 'plain flour', 'bread flour', 'cake flour', 'mouka',
     'mouky', 'hladka mouka', 'hladke mouky', 'polohruba mouka', 'polohrube mouky']],
   [0.51, ['whole wheat flour', 'celozrnna mouka']],
@@ -25,7 +26,8 @@ const DENSITIES: [number, string[]][] = [
   [0.54, ['cornstarch', 'corn starch', 'kukuricny skrob']],
   [0.38, ['oats', 'rolled oats', 'old-fashioned oats', 'ovesne vlocky', 'ovesnych vlocek']],
   [0.83, ['rice', 'white rice', 'long-grain rice', 'ryze']],
-  [1.2, ['salt', 'table salt', 'fine salt', 'sul', 'soli']],
+  [1.2, ['salt', 'table salt', 'sea salt', 'sul', 'soli', 'morska sul', 'morske soli']],
+  [0.6, ['kosher salt']],
   [0.9, ['baking powder', 'prasek do peciva']],
   [1.08, ['peanut butter', 'arasidove maslo']],
   [1.16, ['soy sauce', 'sojova omacka']],
@@ -51,7 +53,7 @@ const DENSITIES: [number, string[]][] = [
 const BY_NAME = new Map(DENSITIES.flatMap(([d, names]) => names.map((n) => [n, d] as const)))
 
 const DESCRIPTORS =
-  /\b(melted|softened|unsalted|salted|cold|warm|hot|boiling|cool|lukewarm|fresh|sifted|packed|firmly|lightly|cooled|chilled|room temperature|unsweetened|uncooked|organic|of|ground|dried|freshly|crushed|whole|cerstve|cerstvy|cerstva|cerstveho|mlety|mleta|mlete|mleteho|suseny|susena|susene|suseneho)\b/g
+  /\b(melted|softened|unsalted|salted|cold|warm|hot|boiling|cool|lukewarm|fresh|sifted|packed|firmly|lightly|cooled|chilled|room temperature|unsweetened|uncooked|organic|of|ground|fine|coarse|flaky|dried|freshly|crushed|whole|cerstve|cerstvy|cerstva|cerstveho|mlety|mleta|mlete|mleteho|suseny|susena|susene|suseneho)\b/g
 
 function coreName(name: string): string {
   return normalize(name.replace(/\(.*?\)/g, ' ').split(',')[0] ?? '')
@@ -63,7 +65,7 @@ export function densityFor(name: string): number | null {
 }
 
 const NO_CALORIES = new Set(['water', 'ice', 'salt', 'sea salt', 'kosher salt', 'table salt', 'salt and pepper',
-  'voda', 'vody', 'led', 'sul', 'soli', 'sul a pepr'])
+  'voda', 'vody', 'led', 'sul', 'soli', 'sul a pepr', 'morska sul', 'morske soli'])
 
 /**
  * Spices and dried herbs, whose calories aren't counted. Fresh vegetables such as

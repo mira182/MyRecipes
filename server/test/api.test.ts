@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import pg from 'pg'
 import sharp from 'sharp'
@@ -112,6 +114,39 @@ describe('API', () => {
     expect(saved.body).toMatchObject({ shared: false, ownerName: 'anna', ingredients: [{ food: { kcal: 350 } }] })
     expect(saved.body.tags).toHaveLength(1)
     expect((await anna.call('DELETE', `/api/foods/${foodId}`)).body).toEqual({ error: 'foodInUse' })
+  })
+
+  it('imports a recipe file into the right account, once per link', async () => {
+    const run = (args: string[], file: object) => spawnSync(process.execPath,
+      [fileURLToPath(new URL('../src/importRecipe.ts', import.meta.url)), ...args],
+      { input: JSON.stringify(file), encoding: 'utf8' })
+    const file = {
+      title: 'Imported rice', category: 'vegetarian', servings: 2, steps: ['Cook 200 g rice.'],
+      sourceUrl: 'https://www.youtube.com/watch?v=abcdefghijk', ingredients: ['200 g rice', '1 tsp salt', '1/2 cup water'],
+      image: 'https://example.com/photo.jpg',
+    }
+    // Several accounts exist, so the email is needed.
+    expect(run([], file).stderr).toContain('--email')
+    expect(run(['--email', 'nobody@example.com'], file).status).toBe(1)
+    expect(run(['--email', 'anna@example.com', '--dry-run'], file).stdout).toContain('[linked food]')
+    expect((await pool.query(`select 1 from recipes where title = 'Imported rice'`)).rowCount).toBe(0)
+
+    const saved = run(['--email', 'ANNA@example.com'], file)
+    expect(saved.stderr).toContain('Saved without an image: Images can only come from i.ytimg.com')
+    const id = /\/recipes\/([\w-]+)/.exec(saved.stdout)![1]
+    const imported = async () => (await anna.call('GET', '/api/recipes')).body.find((r: { id: string }) => r.id === id)
+    const body = await imported()
+    expect(body).toMatchObject({ ownerName: 'anna', image: null, ingredients: [
+      { name: 'rice', amount: 200, unit: 'g', foodId, ignoreCalories: false },
+      { name: 'salt', amount: 6, unit: 'g', ignoreCalories: true },
+      { name: 'water', amount: 118, unit: 'ml', ignoreCalories: true },
+    ] })
+    expect(run(['--email', 'anna@example.com'], file).stderr).toContain('already exists')
+    expect(run(['--email', 'anna@example.com', '--replace'], { ...file, title: 'Imported rice 2', image: null }).stdout)
+      .toContain(`Updated: /recipes/${id}`)
+    expect((await imported()).title).toBe('Imported rice 2')
+    expect(run(['--email', 'anna@example.com'], { ...file, category: 'nonsense' }).stderr).toContain('not valid')
+    await anna.call('DELETE', `/api/recipes/${id}`)
   })
 
   it('stores food categories', async () => {

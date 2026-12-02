@@ -29,6 +29,20 @@ async function process(upload: Buffer) {
   }
 }
 
+/** Saves a photo as the image of a recipe the user owns, and returns the new image version. */
+export async function storeImage(userId: string, recipeId: string, upload: Buffer): Promise<string> {
+  const image = await process(upload)
+  return transaction(async (db) => {
+    mustAffect(await db.query('select 1 from recipes where owner_id = $1 and id = $2 for update', [userId, recipeId]))
+    const { rows } = await db.query(
+      `insert into recipe_images (recipe_id, full_size, thumbnail) values ($1, $2, $3)
+       on conflict (recipe_id) do update set version = gen_random_uuid(),
+         full_size = excluded.full_size, thumbnail = excluded.thumbnail
+       returning version`, [recipeId, image.full, image.thumbnail])
+    return rows[0].version as string
+  })
+}
+
 export function imageRoutes(app: FastifyInstance) {
   app.addContentTypeParser(['image/jpeg', 'image/png', 'image/webp'], { parseAs: 'buffer' },
     (_req, body, done) => done(null, body))
@@ -50,16 +64,7 @@ export function imageRoutes(app: FastifyInstance) {
     const owned = 'select 1 from recipes where owner_id = $1 and id = $2'
     mustAffect(await pool.query(owned, [req.user.id, id]))
     if (!Buffer.isBuffer(req.body)) throw new HttpError(400, 'imageInvalid')
-    const image = await process(req.body)
-    return transaction(async (db) => {
-      mustAffect(await db.query(`${owned} for update`, [req.user.id, id]))
-      const { rows } = await db.query(
-        `insert into recipe_images (recipe_id, full_size, thumbnail) values ($1, $2, $3)
-         on conflict (recipe_id) do update set version = gen_random_uuid(),
-           full_size = excluded.full_size, thumbnail = excluded.thumbnail
-         returning version`, [id, image.full, image.thumbnail])
-      return { image: rows[0].version as string }
-    })
+    return { image: await storeImage(req.user.id, id, req.body) }
   })
 
   app.delete('/api/recipes/:id/image', async (req) => {

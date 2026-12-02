@@ -23,7 +23,7 @@ const ingredientInput = z.object({
   note: z.string().trim().max(500), foodId: z.uuid().nullable(), ignoreCalories: z.boolean(),
 }).refine((i) => (i.amount === null) === (i.unit === null))
 
-const recipeInput = z.object({
+export const recipeInput = z.object({
   title: text(200), category: z.enum(CATEGORIES),
   meals: z.array(z.enum(MEALS)).max(4).transform((m) => [...new Set(m)]),
   tags: z.array(text(40)).max(30).transform((tags) => [...new Map(tags.map((t) => [normalize(t), t])).values()]),
@@ -65,7 +65,7 @@ export async function assertVisible(db: Db, userId: string, recipeId: string) {
   mustAffect(await db.query(`select 1 from recipes r where ${VISIBLE} and r.id = $2`, [userId, recipeId]))
 }
 
-async function saveRecipe(userId: string, input: RecipeInput, id: string | null): Promise<Recipe> {
+export async function saveRecipe(userId: string, input: RecipeInput, id: string | null): Promise<Recipe> {
   return transaction(async (db) => {
     const household = input.shared ? await householdId(db, userId) : null
     if (input.shared && !household) throw new HttpError(400, 'noHousehold')

@@ -47,6 +47,9 @@ describe('parseIngredient', () => {
     ['½ tsp smoked paprika', 'smoked paprika', 1.2, 'g'],
     ['1 tbsp baking soda', 'baking soda', 14, 'g'],
     ['2 tbsp sugar', 'sugar', 26, 'g'],
+    ['1 tsp fine sea salt', 'fine sea salt', 6, 'g'],
+    ['2 tbsp lard', 'lard', 28, 'g'],
+    ['1 lžíce sádla', 'sádla', 14, 'g'],
     ['2 lžíce hladké mouky', 'hladké mouky', 16, 'g'],
     ['1 lžička mleté skořice', 'mleté skořice', 2.7, 'g'],
     ['1 hrnek cukru', 'cukru', 213, 'g'],
@@ -63,7 +66,7 @@ describe('parseIngredient', () => {
     for (const line of ['1/4 teaspoon garlic powder', '1 tsp ground cinnamon', '½ tsp freshly ground black pepper',
       '2 bay leaves', '3 bobkové listy', '4 hřebíčky', '1 lžička mleté papriky', '1 lžička kmínu', '2 g muškátového oříšku', 'Salt to taste', 'pepř',
       '1 tsp vanilla extract', '1 lžička sušené majoránky', '500 ml vody', '1 lžička papriky', '2 g sušeného česneku',
-      '1 tsp dried onion']) {
+      '1 tsp dried onion', '1 tsp fine sea salt', '1 lžička mořské soli']) {
       expect(skipped(line), line).toBe(true)
     }
     for (const line of ['2 papriky', '1 cibule', '1 paprika', '200 g kuřecích prsou', '1 onion', '3 garlic cloves',

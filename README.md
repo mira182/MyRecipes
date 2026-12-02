@@ -48,6 +48,22 @@ Restoring **replaces the current data**:
 
     docker compose exec app node server/src/resetPassword.ts someone@example.com
 
+### Recipes from YouTube videos
+
+In Claude Code, opened in this folder, type:
+
+    /youtube-recipe https://www.youtube.com/watch?v=… [cs|en]
+
+Claude reads the video's description and, when the recipe isn't there, the video's transcript in
+the browser pane. It then writes the recipe and saves it, with the thumbnail as its photo. The
+optional `cs` or `en` sets the recipe's language. Amounts Claude had to estimate are marked
+"estimated". Videos with neither a recipe in the description nor captions can't be imported.
+
+The saving step works on its own too. It takes a JSON file whose ingredients are lines of text;
+the file format is described at the top of `server/src/importRecipe.ts`:
+
+    docker compose exec -T app node server/src/importRecipe.ts --dry-run < recipe.json
+
 ## Change it
 
 | What | Where |
