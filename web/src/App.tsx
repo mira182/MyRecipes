@@ -47,7 +47,7 @@ export function App() {
       {updateReady && (
         <div className="notice banner" role="status">
           {t('common.updateReady')}
-          <button onClick={() => void updateServiceWorker(true)}>{t('common.update')}</button>
+          <button className="primary" onClick={() => void updateServiceWorker(true)}>{t('common.update')}</button>
         </div>
       )}
       {me.data === undefined ? <main><Pending query={me} /></main> : me.data === null ? <LoginPage /> : (

@@ -40,7 +40,7 @@
     "openSource": "Original recipe", "sharedLabel": "Shared", "toShopping": "Add to shopping list", "toPlan": "Add to plan",
     "addedToShopping": "Added to the shopping list.",
     "deleteQuestion": "Delete this recipe? It will also disappear from meal plans. This can't be undone.",
-    "scaledHint": "All amounts are adjusted for the new number of portions. In notes and steps, amounts in g, kg, ml and l are adjusted too, and shown in bold. Other numbers, such as pieces or pan sizes, are still for {{servings}} portions."
+    "scaledHint": "Amounts in bold have been adjusted for the number of portions you chose."
   },
   "nutrition": {
     "perPortion": "per portion", "total_one": "{{value}} for {{portions}} portion",

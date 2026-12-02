@@ -30,6 +30,9 @@ function RecipeDetail({ recipe }: { recipe: Recipe }) {
 
   const servings = input && input > 0 && input <= 1000 ? input : recipe.servings
   const factor = servings / recipe.servings
+  // Only explain the bold amounts when there are some.
+  const adjustedText = factor !== 1 &&
+    [...recipe.steps, ...recipe.ingredients.map((i) => i.note)].some((text) => scaleText(text, factor).some((p) => p.scaled))
   const step = (by: number) => setInput(Math.min(1000, Math.max(1, servings + by)))
 
   async function addToShopping() {
@@ -84,10 +87,6 @@ function RecipeDetail({ recipe }: { recipe: Recipe }) {
       </div>
       <ErrorText code={action.error} />
       {added && <p role="status">{added}</p>}
-      {servings !== recipe.servings && (
-        <p className="notice small" role="status">{t('recipe.scaledHint', { servings: format.number(recipe.servings, 2) })}</p>
-      )}
-
       <div className="columns">
         <section className="panel">
           <h2>{t('recipe.ingredients')}</h2>
@@ -110,6 +109,7 @@ function RecipeDetail({ recipe }: { recipe: Recipe }) {
           {recipe.sourceUrl && <a href={recipe.sourceUrl} target="_blank" rel="noreferrer">{t('recipe.openSource')}</a>}
         </section>
       </div>
+      {adjustedText && <p className="small muted">{t('recipe.scaledHint')}</p>}
       {planning && <PlanDialog recipeId={recipe.id} onClose={() => setPlanning(false)} />}
     </article>
   )
