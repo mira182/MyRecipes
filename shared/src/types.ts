@@ -1,0 +1,87 @@
+export const UNITS = ['g', 'ml', 'pc'] as const
+/** Only metric base units (and pieces) are ever stored. kg and l are display formats. */
+export type Unit = (typeof UNITS)[number]
+
+export const CATEGORIES = [
+  'chicken', 'beef', 'pork', 'fish', 'otherMeat', 'vegetarian', 'vegan', 'soup',
+  'salad', 'pasta', 'sideDish', 'baking', 'dessert', 'drink', 'other',
+] as const
+export type Category = (typeof CATEGORIES)[number]
+
+export const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'] as const
+export type Meal = (typeof MEALS)[number]
+
+export const FOOD_SOURCES = ['manual', 'usda', 'off'] as const
+export type FoodSource = (typeof FOOD_SOURCES)[number]
+
+export interface FoodInput {
+  name: string
+  /** Whether the nutrition values are per 100 g or per 100 ml. */
+  basis: 'g' | 'ml'
+  kcal: number
+  protein: number | null
+  carbs: number | null
+  fat: number | null
+  /** Grams per millilitre. Needed to convert between volume and weight. */
+  density: number | null
+  /** Weight of one piece in grams. Needed for ingredients counted in pieces. */
+  pieceGrams: number | null
+  source: FoodSource
+  sourceId: string | null
+}
+export interface Food extends FoodInput { id: string }
+
+export interface IngredientInput {
+  name: string
+  amount: number | null
+  unit: Unit | null
+  note: string
+  foodId: string | null
+  /** Water, salt, spices: deliberately left out of the calorie count. */
+  ignoreCalories: boolean
+}
+export interface Ingredient extends IngredientInput { food: Food | null }
+
+export interface RecipeBase {
+  title: string
+  category: Category
+  meals: Meal[]
+  tags: string[]
+  servings: number
+  minutes: number | null
+  sourceUrl: string | null
+  steps: string[]
+}
+export interface RecipeInput extends RecipeBase {
+  shared: boolean
+  ingredients: IngredientInput[]
+}
+export interface Recipe extends RecipeBase {
+  id: string
+  ownerId: string
+  ownerName: string
+  shared: boolean
+  /** The current image version, or null if there's no image. */
+  image: string | null
+  updatedAt: string
+  ingredients: Ingredient[]
+}
+
+export interface PlanEntry {
+  id: string
+  date: string
+  meal: Meal
+  recipeId: string
+  servings: number
+}
+
+export interface ShoppingInput { name: string; amount: number | null; unit: Unit | null }
+export interface ShoppingItem extends ShoppingInput { id: string; checked: boolean }
+
+export interface User { id: string; email: string; name: string; calorieGoal: number }
+export interface Household {
+  id: string
+  name: string
+  members: { id: string; name: string; role: 'owner' | 'member' }[]
+}
+export type RegistrationMode = 'open' | 'invite'

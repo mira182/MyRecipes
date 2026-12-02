@@ -1,0 +1,144 @@
+import type { FastifyInstance } from 'fastify'
+import { CATEGORIES, FOOD_SOURCES, MEALS, UNITS, normalize, type Recipe, type RecipeInput } from '@myrecipes/shared'
+import { z } from 'zod'
+import { pool, transaction, type Db } from './db.ts'
+import { searchFoods } from './foodSearch.ts'
+import { householdId } from './households.ts'
+import { HttpError, idFrom, mustAffect, parse } from './http.ts'
+
+const text = (max: number) => z.string().trim().min(1).max(max)
+const positive = (max: number) => z.number().positive().max(max)
+const macro = z.number().min(0).max(100).nullable()
+
+const foodInput = z.object({
+  name: text(200), basis: z.enum(['g', 'ml']), kcal: z.number().min(0).max(1000),
+  protein: macro, carbs: macro, fat: macro,
+  density: positive(25).nullable(), pieceGrams: positive(50000).nullable(),
+  source: z.enum(FOOD_SOURCES), sourceId: z.string().max(100).nullable(),
+})
+
+const ingredientInput = z.object({
+  name: text(200), amount: positive(1_000_000).nullable(), unit: z.enum(UNITS).nullable(),
+  note: z.string().trim().max(500), foodId: z.uuid().nullable(), ignoreCalories: z.boolean(),
+}).refine((i) => (i.amount === null) === (i.unit === null))
+
+const recipeInput = z.object({
+  title: text(200), category: z.enum(CATEGORIES),
+  meals: z.array(z.enum(MEALS)).max(4).transform((m) => [...new Set(m)]),
+  tags: z.array(text(40)).max(30).transform((tags) => [...new Map(tags.map((t) => [normalize(t), t])).values()]),
+  servings: positive(1000), minutes: z.number().int().min(1).max(100_000).nullable(),
+  // Only web links: a javascript: link would be a way to attack people it's shared with.
+  sourceUrl: z.url({ protocol: /^https?$/ }).max(2000).nullable(),
+  steps: z.array(text(5000)).max(100), shared: z.boolean(),
+  ingredients: z.array(ingredientInput).min(1).max(200),
+})
+
+const FOOD = (f: string) => `'id', ${f}.id, 'name', ${f}.name, 'basis', ${f}.basis, 'kcal', ${f}.kcal,
+  'protein', ${f}.protein, 'carbs', ${f}.carbs, 'fat', ${f}.fat, 'density', ${f}.density,
+  'pieceGrams', ${f}.piece_grams, 'source', ${f}.source, 'sourceId', ${f}.source_id`
+
+/** SQL for the recipes user $1 can see: their own, plus those shared with their current household. */
+export const VISIBLE = `(r.owner_id = $1 or r.household_id =
+  (select household_id from household_members where user_id = $1))`
+
+export async function visibleRecipes(db: Db, userId: string, id?: string): Promise<Recipe[]> {
+  const { rows } = await db.query(
+    `select r.id, r.owner_id as "ownerId", u.name as "ownerName", r.household_id is not null as shared,
+       r.title, r.category, r.meals, r.tags, r.servings, r.minutes, r.source_url as "sourceUrl", r.steps,
+       r.updated_at as "updatedAt",
+       (select version from recipe_images m where m.recipe_id = r.id) as image,
+       coalesce((
+         select json_agg(json_build_object(
+           'name', i.name, 'amount', i.amount, 'unit', i.unit, 'note', i.note, 'foodId', i.food_id,
+           'ignoreCalories', i.ignore_calories,
+           'food', case when f.id is null then null else json_build_object(${FOOD('f')}) end) order by i.position)
+         from recipe_ingredients i left join foods f on f.id = i.food_id where i.recipe_id = r.id
+       ), '[]') as ingredients
+     from recipes r join users u on u.id = r.owner_id
+     where ${VISIBLE} and ($2::uuid is null or r.id = $2)
+     order by lower(r.title), r.id`, [userId, id ?? null])
+  return rows
+}
+
+export async function assertVisible(db: Db, userId: string, recipeId: string) {
+  mustAffect(await db.query(`select 1 from recipes r where ${VISIBLE} and r.id = $2`, [userId, recipeId]))
+}
+
+async function saveRecipe(userId: string, input: RecipeInput, id: string | null): Promise<Recipe> {
+  return transaction(async (db) => {
+    const household = input.shared ? await householdId(db, userId) : null
+    if (input.shared && !household) throw new HttpError(400, 'noHousehold')
+    // Only your own foods can be linked. Otherwise, guessing an id would reveal someone else's.
+    const foodIds = [...new Set(input.ingredients.flatMap((i) => i.foodId ?? []))]
+    const own = await db.query('select id from foods where user_id = $1 and id = any($2) for share', [userId, foodIds])
+    if (own.rowCount !== foodIds.length) throw new HttpError(400, 'invalid')
+
+    const values = [userId, household, input.title, input.category, input.meals, input.tags, input.servings,
+      input.minutes, input.sourceUrl, input.steps]
+    const saved = id
+      ? await db.query(
+        `update recipes set household_id = $2, title = $3, category = $4, meals = $5, tags = $6, servings = $7,
+           minutes = $8, source_url = $9, steps = $10, updated_at = now()
+         where owner_id = $1 and id = $11 returning id`, [...values, id])
+      : await db.query(
+        `insert into recipes (owner_id, household_id, title, category, meals, tags, servings, minutes, source_url, steps)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id`, values)
+    mustAffect(saved)
+    const recipeId: string = saved.rows[0].id
+    await db.query('delete from recipe_ingredients where recipe_id = $1', [recipeId])
+    for (const [position, i] of input.ingredients.entries()) {
+      await db.query('insert into recipe_ingredients values ($1, $2, $3, $4, $5, $6, $7, $8)',
+        [recipeId, position, i.name, i.amount, i.unit, i.note, i.foodId, i.ignoreCalories])
+    }
+    return (await visibleRecipes(db, userId, recipeId))[0]!
+  })
+}
+
+export function recipeRoutes(app: FastifyInstance) {
+  app.get('/api/recipes', (req) => visibleRecipes(pool, req.user.id))
+  app.post('/api/recipes', (req) => saveRecipe(req.user.id, parse(recipeInput, req.body), null))
+  app.put('/api/recipes/:id', (req) => saveRecipe(req.user.id, parse(recipeInput, req.body), idFrom(req.params)))
+  app.delete('/api/recipes/:id', async (req) => {
+    mustAffect(await pool.query('delete from recipes where owner_id = $1 and id = $2', [req.user.id, idFrom(req.params)]))
+    return { ok: true }
+  })
+
+  const COLUMNS = ['name', 'basis', 'kcal', 'protein', 'carbs', 'fat', 'density', 'piece_grams', 'source', 'source_id']
+  const foodValues = (body: unknown) => {
+    const f = parse(foodInput, body)
+    return [f.name, f.basis, f.kcal, f.protein, f.carbs, f.fat, f.density, f.pieceGrams, f.source, f.sourceId]
+  }
+  app.get('/api/foods', async (req) => {
+    const { rows } = await pool.query(
+      `select json_build_object(${FOOD('f')}) as food from foods f where user_id = $1 order by lower(name), id`, [req.user.id])
+    return rows.map((r) => r.food)
+  })
+  app.post('/api/foods', async (req) => {
+    const { rows } = await pool.query(
+      `insert into foods as f (user_id, ${COLUMNS.join(', ')}) values ($1, ${COLUMNS.map((_, i) => `$${i + 2}`).join(', ')})
+       returning json_build_object(${FOOD('f')}) as food`, [req.user.id, ...foodValues(req.body)])
+    return rows[0].food
+  })
+  app.put('/api/foods/:id', async (req) => {
+    const result = await pool.query(
+      `update foods f set ${COLUMNS.map((c, i) => `${c} = $${i + 3}`).join(', ')} where user_id = $1 and id = $2
+       returning json_build_object(${FOOD('f')}) as food`, [req.user.id, idFrom(req.params), ...foodValues(req.body)])
+    mustAffect(result)
+    return result.rows[0].food
+  })
+  app.delete('/api/foods/:id', async (req) => {
+    try {
+      mustAffect(await pool.query('delete from foods where user_id = $1 and id = $2', [req.user.id, idFrom(req.params)]))
+    } catch (err) {
+      // A recipe still uses it (foreign key or restrict violation).
+      if (['23503', '23001'].includes((err as { code?: string }).code ?? '')) throw new HttpError(409, 'foodInUse')
+      throw err
+    }
+    return { ok: true }
+  })
+
+  app.get('/api/food-search', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, (req) => {
+    const q = parse(z.object({ source: z.enum(['usda', 'off']), q: text(100).pipe(z.string().min(2)) }), req.query)
+    return searchFoods(q.source, q.q)
+  })
+}

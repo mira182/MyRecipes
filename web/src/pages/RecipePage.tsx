@@ -1,0 +1,137 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, useNavigate, useParams } from 'react-router'
+import { recipeNutrition, scaleAmount, toShoppingItems, type Nutrition, type Recipe } from '@myrecipes/shared'
+import { api, useAction, useRecipes, useUser } from '../api.ts'
+import { PlanDialog } from '../PlanDialog.tsx'
+import { RecipeImage } from '../RecipeImage.tsx'
+import { ConfirmButton, ErrorText, NumberInput, Pending, useFormat } from '../ui.tsx'
+
+export function RecipePage() {
+  const { id } = useParams()
+  const { t } = useTranslation()
+  const recipes = useRecipes()
+  const recipe = recipes.data?.find((r) => r.id === id)
+  if (recipe) return <RecipeDetail key={recipe.id} recipe={recipe} />
+  // A newly saved recipe may not be in the list until it finishes refreshing.
+  if (!recipes.data || recipes.isFetching) return <Pending query={{ isPending: true, error: recipes.error }} />
+  return <div className="stack"><p>{t('errors.notFound')}</p><Link to="/recipes">{t('recipe.back')}</Link></div>
+}
+
+function RecipeDetail({ recipe }: { recipe: Recipe }) {
+  const { t } = useTranslation()
+  const format = useFormat()
+  const user = useUser()
+  const navigate = useNavigate()
+  const action = useAction()
+  const [input, setInput] = useState<number | null>(recipe.servings)
+  const [planning, setPlanning] = useState(false)
+  const [added, setAdded] = useState('')
+
+  const servings = input && input > 0 && input <= 1000 ? input : recipe.servings
+  const step = (by: number) => setInput(Math.min(1000, Math.max(1, servings + by)))
+
+  async function addToShopping() {
+    setAdded('')
+    const items = toShoppingItems(recipe, servings)
+    const ok = !items.length || (await action.run(() => api('POST', '/shopping', { items }), 'shopping'))
+    if (ok) setAdded(t('recipe.addedToShopping'))
+  }
+  async function remove() {
+    if (await action.run(() => api('DELETE', `/recipes/${recipe.id}`), 'recipes', 'plan')) navigate('/recipes')
+  }
+
+  return (
+    <article className="stack">
+      <Link to="/recipes">← {t('recipe.back')}</Link>
+      <RecipeImage recipe={recipe} size="full" />
+      <div className="stack-s">
+        <h1>{recipe.title}</h1>
+        <p className="muted">
+          {[
+            t(`categories.${recipe.category}`),
+            ...(recipe.meals.length ? [`${t('search.suitableFor')}: ${recipe.meals.map((m) => t(`meals.${m}`)).join(', ')}`] : []),
+            ...(recipe.minutes === null ? [] : [t('recipe.minutesValue', { value: format.number(recipe.minutes) })]),
+            ...(recipe.ownerId === user.id ? [] : [recipe.ownerName]),
+            ...(recipe.shared ? [t('recipe.sharedLabel')] : []),
+          ].join(' · ')}
+        </p>
+        {recipe.tags.length > 0 && <div className="row">{recipe.tags.map((tag) => <span className="chip" key={tag}>{tag}</span>)}</div>}
+      </div>
+
+      <section className="panel row between">
+        <div className="stack-s">
+          <strong id="portions">{t('recipe.servings')}</strong>
+          <div className="row" role="group" aria-labelledby="portions">
+            <button className="icon" aria-label={t('recipe.fewer')} disabled={servings <= 1} onClick={() => step(-1)}>−</button>
+            <div className="portions"><NumberInput label={t('recipe.servings')} value={input} onChange={setInput} /></div>
+            <button className="icon" aria-label={t('recipe.more')} onClick={() => step(1)}>+</button>
+          </div>
+        </div>
+        <NutritionSummary nutrition={recipeNutrition(recipe.ingredients)} servings={recipe.servings} shown={servings} />
+      </section>
+
+      <div className="row">
+        <button className="primary" disabled={action.busy} onClick={addToShopping}>{t('recipe.toShopping')}</button>
+        <button onClick={() => setPlanning(true)}>{t('recipe.toPlan')}</button>
+        {recipe.ownerId === user.id && (
+          <>
+            <Link className="button" to={`/recipes/${recipe.id}/edit`}>{t('common.edit')}</Link>
+            <ConfirmButton label={t('common.delete')} question={t('recipe.deleteQuestion')} action={remove} disabled={action.busy} />
+          </>
+        )}
+      </div>
+      <ErrorText code={action.error} />
+      {added && <p role="status">{added}</p>}
+      {servings !== recipe.servings && (
+        <p className="notice small">{t('recipe.scaledHint', { servings: format.number(recipe.servings, 2) })}</p>
+      )}
+
+      <div className="columns">
+        <section className="panel">
+          <h2>{t('recipe.ingredients')}</h2>
+          <ul className="lines">
+            {recipe.ingredients.map((i, index) => (
+              <li className="ingredient" key={index}>
+                <span className="num">
+                  {format.amount(i.amount === null ? null : scaleAmount(i.amount, recipe.servings, servings), i.unit)}
+                </span>
+                <span>{i.name}{i.note && <span className="muted small"> ({i.note})</span>}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="panel stack-s">
+          <h2>{t('recipe.steps')}</h2>
+          {recipe.steps.length
+            ? <ol className="steps">{recipe.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
+            : <p className="muted">{t('recipe.noSteps')}</p>}
+          {recipe.sourceUrl && <a href={recipe.sourceUrl} target="_blank" rel="noreferrer">{t('recipe.openSource')}</a>}
+        </section>
+      </div>
+      {planning && <PlanDialog recipeId={recipe.id} onClose={() => setPlanning(false)} />}
+    </article>
+  )
+}
+
+/** `servings` is how many portions the recipe makes, and `shown` is how many to total up. */
+export function NutritionSummary({ nutrition: n, servings, shown }: { nutrition: Nutrition; servings: number; shown: number }) {
+  const { t } = useTranslation()
+  const format = useFormat()
+  const macro = (value: number | null) => (value === null ? '–' : `${format.number(value / servings, 1)} g`)
+  return (
+    <div className="stack-s" aria-live="polite">
+      <div>
+        <span className="kcal big">{n.missing.length > 0 && '≥ '}{format.kcal(n.kcal / servings)}</span> {t('nutrition.perPortion')}
+      </div>
+      <div className="num">{t('nutrition.total', { value: format.kcal((n.kcal / servings) * shown), count: shown, portions: format.number(shown, 2) })}</div>
+      {n.missing.length === 0 ? (
+        <div className="small muted num">
+          {t('nutrition.protein')} {macro(n.protein)} · {t('nutrition.carbs')} {macro(n.carbs)} · {t('nutrition.fat')} {macro(n.fat)}
+        </div>
+      ) : (
+        <div className="notice small">{t('nutrition.incomplete', { names: n.missing.join(', ') })}</div>
+      )}
+    </div>
+  )
+}

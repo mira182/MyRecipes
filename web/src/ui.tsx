@@ -1,0 +1,182 @@
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { displayAmount, normalize, parseNumber, type Unit } from '@myrecipes/shared'
+import { errorCode } from './api.ts'
+
+/** Formats numbers, amounts and dates in the chosen language. */
+export function useFormat() {
+  const { t, i18n } = useTranslation()
+  const locale = i18n.language === 'cs' ? 'cs-CZ' : 'en-GB'
+  const number = (value: number, digits = 0) =>
+    new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value)
+  return {
+    number,
+    kcal: (value: number) => `${number(value)} kcal`,
+    amount: (amount: number | null, unit: Unit | null) => {
+      if (amount === null) return ''
+      const d = displayAmount(amount, unit)
+      return d.unit ? `${number(d.value, 2)} ${t(`units.${d.unit}`)}` : number(d.value, 2)
+    },
+    day: (date: string) => new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'numeric', timeZone: 'UTC' })
+      .format(new Date(`${date}T00:00:00Z`)),
+  }
+}
+
+export function ErrorText({ code }: { code: string }) {
+  const { t } = useTranslation()
+  return code ? <p className="error" role="alert">{t(`errors.${code}`, { defaultValue: t('errors.server') })}</p> : null
+}
+
+/** Shows a loading or error message until the data is ready. */
+export function Pending({ query }: { query: { isPending: boolean; error: unknown } }) {
+  const { t } = useTranslation()
+  if (query.error) return <ErrorText code={errorCode(query.error)} />
+  return query.isPending ? <p className="muted" role="status">{t('common.loading')}</p> : null
+}
+
+export function Field({ label, children }: { label: string; children: ReactNode }) {
+  return <label className="field">{label}{children}</label>
+}
+
+/** A number box that accepts both 1.5 and 1,5, as well as fractions. Empty means null. */
+export function NumberInput({ value, onChange, label, id }: {
+  value: number | null
+  onChange: (value: number | null) => void
+  label?: string
+  id?: string
+}) {
+  const { i18n } = useTranslation()
+  const show = (v: number | null) => {
+    const s = v === null ? '' : String(Math.round(v * 1000) / 1000)
+    return i18n.language === 'cs' ? s.replace('.', ',') : s
+  }
+  const [text, setText] = useState(() => show(value))
+  useEffect(() => {
+    // Follow changes made elsewhere, but leave what's being typed alone.
+    setText((current) => (parseNumber(current) === value ? current : show(value)))
+  }, [value])
+  return (
+    <input id={id} type="text" inputMode="decimal" autoComplete="off" aria-label={label} value={text}
+      onChange={(e) => {
+        const next = e.target.value.replace(/[^\d.,/ ]/g, '')
+        setText(next)
+        onChange(parseNumber(next))
+      }} />
+  )
+}
+
+/** A list of short texts. Enter, a comma or leaving the box adds one. */
+export function ChipInput({ label, values, onChange, suggestions = [] }: {
+  label: string
+  values: string[]
+  onChange: (values: string[]) => void
+  suggestions?: string[]
+}) {
+  const { t } = useTranslation()
+  const id = useId()
+  const [text, setText] = useState('')
+  const add = (raw: string) => {
+    const next = [...values]
+    for (const part of raw.split(',').map((p) => p.trim().slice(0, 40)).filter(Boolean)) {
+      if (!next.some((v) => normalize(v) === normalize(part))) next.push(part)
+    }
+    setText('')
+    if (next.length !== values.length) onChange(next)
+  }
+  return (
+    <div className="stack-s">
+      <Field label={label}>
+        <input value={text} list={id} enterKeyHint="done" autoComplete="off" placeholder={t('common.chipHint')}
+          onChange={(e) => (e.target.value.includes(',') ? add(e.target.value) : setText(e.target.value))}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && text.trim()) { e.preventDefault(); add(text) }
+          }}
+          onBlur={() => add(text)} />
+      </Field>
+      <datalist id={id}>{suggestions.map((s) => <option key={s} value={s} />)}</datalist>
+      {values.length > 0 && (
+        <div className="row">
+          {values.map((v) => (
+            <span className="chip" key={v}>{v}
+              <button type="button" aria-label={t('common.removeItem', { name: v })}
+                onClick={() => onChange(values.filter((x) => x !== v))}>×</button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function Toggles<T extends string>({ label, options, values, onChange, text }: {
+  label: string
+  options: readonly T[]
+  values: T[]
+  onChange: (values: T[]) => void
+  text: (option: T) => string
+}) {
+  return (
+    <fieldset className="stack-s">
+      <legend className="small"><strong>{label}</strong></legend>
+      <div className="row">
+        {options.map((o) => (
+          <label className="check" key={o}>
+            <input type="checkbox" checked={values.includes(o)}
+              onChange={(e) => onChange(e.target.checked ? [...values, o] : values.filter((v) => v !== o))} />
+            {text(o)}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const { t } = useTranslation()
+  const ref = useRef<HTMLDialogElement>(null)
+  const id = useId()
+  useEffect(() => {
+    const dialog = ref.current
+    if (dialog && !dialog.open) dialog.showModal()
+    return () => dialog?.close()
+  }, [])
+  return (
+    <dialog ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose() }}>
+      <div className="stack">
+        <div className="row between">
+          <h2 id={id} className="grow">{title}</h2>
+          <button type="button" className="quiet icon" aria-label={t('common.close')} onClick={onClose}>×</button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  )
+}
+
+/** A button that asks for confirmation in the app's own language. */
+export function ConfirmButton({ label, question, action, className = 'danger', disabled, skip }: {
+  label: string
+  question: string
+  action: () => void
+  className?: string
+  disabled?: boolean
+  /** Set when there's nothing to lose, so no question is needed. */
+  skip?: boolean
+}) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" className={className} disabled={disabled} onClick={() => (skip ? action() : setOpen(true))}>{label}</button>
+      {open && (
+        <Dialog title={label} onClose={() => setOpen(false)}>
+          <p>{question}</p>
+          <div className="row">
+            <button type="button" className="primary" onClick={() => { setOpen(false); action() }}>{label}</button>
+            <button type="button" onClick={() => setOpen(false)}>{t('common.cancel')}</button>
+          </div>
+        </Dialog>
+      )}
+    </>
+  )
+}

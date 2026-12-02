@@ -1,0 +1,143 @@
+import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
+import {
+  CATEGORIES, EMPTY_FILTER, filterRecipes, MEALS, normalize, rankByPantry, recipeNutrition,
+  type Recipe, type RecipeFilter,
+} from '@myrecipes/shared'
+import { useHousehold, useRecipes, useUser } from '../api.ts'
+import { RecipeImage } from '../RecipeImage.tsx'
+import { ChipInput, Field, NumberInput, Pending, useFormat } from '../ui.tsx'
+
+// Kept while the app is open, so the search is still there after viewing a recipe.
+const remembered: { filter: RecipeFilter; pantry: string[]; open: boolean } = { filter: EMPTY_FILTER, pantry: [], open: false }
+
+export function RecipesPage() {
+  const { t } = useTranslation()
+  const user = useUser()
+  const recipes = useRecipes()
+  const household = useHousehold()
+  const [filter, setFilter] = useState(remembered.filter)
+  const [pantry, setPantry] = useState(remembered.pantry)
+  const [open, setOpen] = useState(remembered.open)
+  Object.assign(remembered, { filter, pantry, open })
+  const set = (change: Partial<RecipeFilter>) => setFilter((f) => ({ ...f, ...change }))
+
+  const all = recipes.data ?? []
+  const tags = useMemo(
+    () => [...new Map(all.flatMap((r) => r.tags).map((tag) => [normalize(tag), tag])).values()].sort((a, b) => a.localeCompare(b)),
+    [recipes.data])
+  const found = filterRecipes(all, filter, user.id, (r) =>
+    [t(`categories.${r.category}`), ...r.meals.map((m) => t(`meals.${m}`))].join(' '))
+  const results = pantry.length ? rankByPantry(found, pantry) : found.map((recipe) => ({ recipe, have: 0, needed: 0 }))
+
+  // Shows a dot on the Filters button. Text and meals aren't included, as they're always visible.
+  const { text: _, meals: _meals, ...details } = filter
+  const { text: __, meals: __meals, ...emptyDetails } = EMPTY_FILTER
+  const detailed = pantry.length > 0 || JSON.stringify(details) !== JSON.stringify(emptyDetails)
+
+  return (
+    <div className="stack">
+      <div className="row between">
+        <h1>{t('recipes.title')}</h1>
+        <Link className="button primary large" to="/recipes/new">{t('recipes.add')}</Link>
+      </div>
+      <div className="row">
+        <input className="grow" type="search" aria-label={t('search.text')} placeholder={t('search.text')}
+          value={filter.text} onChange={(e) => set({ text: e.target.value })} />
+        <button aria-expanded={open} onClick={() => setOpen(!open)}>
+          {t('search.filters')}{detailed && ' •'}
+        </button>
+      </div>
+      <div className="row" role="group" aria-labelledby="suitable-for">
+        <strong id="suitable-for">{t('search.suitableFor')}</strong>
+        <button aria-pressed={filter.meals.length === 0} onClick={() => set({ meals: [] })}>{t('search.any')}</button>
+        {MEALS.map((m) => {
+          const on = filter.meals.includes(m)
+          return (
+            <button key={m} aria-pressed={on}
+              onClick={() => set({ meals: on ? filter.meals.filter((x) => x !== m) : [...filter.meals, m] })}>
+              {t(`meals.${m}`)}
+            </button>
+          )
+        })}
+      </div>
+      {open && (
+        <div className="panel stack">
+          <div className="fields">
+            <Field label={t('recipe.category')}>
+              <select value={filter.category} onChange={(e) => set({ category: e.target.value as RecipeFilter['category'] })}>
+                <option value="">{t('search.any')}</option>
+                {CATEGORIES.map((c) => <option key={c} value={c}>{t(`categories.${c}`)}</option>)}
+              </select>
+            </Field>
+            <Field label={t('search.maxKcal')}>
+              <NumberInput value={filter.maxKcal} onChange={(maxKcal) => set({ maxKcal })} />
+            </Field>
+            <Field label={t('search.maxMinutes')}>
+              <NumberInput value={filter.maxMinutes} onChange={(maxMinutes) => set({ maxMinutes })} />
+            </Field>
+            {household.data && (
+              <Field label={t('search.owner')}>
+                <select value={filter.owner} onChange={(e) => set({ owner: e.target.value as RecipeFilter['owner'] })}>
+                  {(['all', 'mine', 'household'] as const).map((o) => <option key={o} value={o}>{t(`search.owners.${o}`)}</option>)}
+                </select>
+              </Field>
+            )}
+          </div>
+          <ChipInput label={t('search.tags')} values={filter.tags} suggestions={tags} onChange={(v) => set({ tags: v })} />
+          <ChipInput label={t('search.include')} values={filter.include} onChange={(include) => set({ include })} />
+          <ChipInput label={t('search.exclude')} values={filter.exclude} onChange={(exclude) => set({ exclude })} />
+          {filter.exclude.length > 0 && <p className="small muted">{t('search.excludeHint')}</p>}
+          <ChipInput label={t('search.pantry')} values={pantry} onChange={setPantry} />
+          <p className="small muted">{t('search.pantryHint')}</p>
+          <div><button onClick={() => { setFilter(EMPTY_FILTER); setPantry([]) }}>{t('search.clear')}</button></div>
+        </div>
+      )}
+      {!recipes.data ? <Pending query={recipes} /> : all.length === 0 ? (
+        <div className="panel stack"><h2>{t('recipes.emptyTitle')}</h2><p>{t('recipes.emptyText')}</p></div>
+      ) : (
+        <>
+          <p className="muted small" role="status">{t('recipes.count', { count: results.length })}</p>
+          <ul className="cards">
+            {results.map(({ recipe, have, needed }) => (
+              <li key={recipe.id}>
+                <RecipeCard recipe={recipe} mine={recipe.ownerId === user.id}
+                  match={needed ? t('search.match', { have, needed }) : ''} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  )
+}
+
+function RecipeCard({ recipe, mine, match }: { recipe: Recipe; mine: boolean; match: string }) {
+  const { t } = useTranslation()
+  const format = useFormat()
+  const n = recipeNutrition(recipe.ingredients)
+  return (
+    <Link className="panel card" to={`/recipes/${recipe.id}`}>
+      <RecipeImage recipe={recipe} size="thumbnail" />
+      <span className="small muted">
+        {t(`categories.${recipe.category}`)}
+        {recipe.minutes !== null && ` · ${t('recipe.minutesValue', { value: format.number(recipe.minutes) })}`}
+        {!mine && ` · ${recipe.ownerName}`}
+      </span>
+      <h2>{recipe.title}</h2>
+      {recipe.meals.length > 0 && (
+        <span className="small muted">{t('search.suitableFor')}: {recipe.meals.map((m) => t(`meals.${m}`)).join(', ')}</span>
+      )}
+      {match && <strong className="small">{match}</strong>}
+      {recipe.tags.length > 0 && (
+        <span className="row">{recipe.tags.slice(0, 4).map((tag) => <span className="chip" key={tag}>{tag}</span>)}</span>
+      )}
+      <span className="foot small">
+        {n.missing.length
+          ? <span className="muted">{t('nutrition.incompleteShort')}</span>
+          : <><span className="kcal">{format.kcal(n.kcal / recipe.servings)}</span> {t('nutrition.perPortion')}</>}
+      </span>
+    </Link>
+  )
+}

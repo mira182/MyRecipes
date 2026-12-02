@@ -1,0 +1,66 @@
+import type { Category, Meal, Recipe } from './types.ts'
+import { recipeNutrition } from './nutrition.ts'
+import { nameMatches, normalize, words } from './text.ts'
+
+export interface RecipeFilter {
+  text: string
+  category: Category | ''
+  /** Suitable for at least one of these meals. Empty means any. */
+  meals: Meal[]
+  tags: string[]
+  include: string[]
+  exclude: string[]
+  maxKcal: number | null
+  maxMinutes: number | null
+  owner: 'all' | 'mine' | 'household'
+}
+export const EMPTY_FILTER: RecipeFilter = {
+  text: '', category: '', meals: [], tags: [], include: [], exclude: [],
+  maxKcal: null, maxMinutes: null, owner: 'all',
+}
+
+/** `labels` adds translated words, such as the category name, to the text search. */
+export function filterRecipes(
+  recipes: Recipe[], f: RecipeFilter, userId: string, labels: (r: Recipe) => string = () => '',
+): Recipe[] {
+  const textWords = words(f.text)
+  return recipes.filter((r) => {
+    if (f.category && r.category !== f.category) return false
+    if (f.meals.length && !f.meals.some((m) => r.meals.includes(m))) return false
+    if (f.owner === 'mine' && r.ownerId !== userId) return false
+    if (f.owner === 'household' && !r.shared) return false
+    const tags = r.tags.map(normalize)
+    if (!f.tags.every((t) => tags.includes(normalize(t)))) return false
+    const has = (query: string) => r.ingredients.some((i) => nameMatches(i.name, query))
+    if (!f.include.every(has) || f.exclude.some(has)) return false
+    if (f.maxMinutes !== null && (r.minutes === null || r.minutes > f.maxMinutes)) return false
+    if (f.maxKcal !== null) {
+      const n = recipeNutrition(r.ingredients)
+      if (n.missing.length || n.kcal / r.servings > f.maxKcal) return false
+    }
+    if (textWords.length) {
+      const haystack = normalize(
+        [r.title, labels(r), ...r.tags, ...r.steps, ...r.ingredients.map((i) => `${i.name} ${i.note}`)].join(' '))
+      if (!textWords.every((w) => haystack.includes(w) || nameMatches(haystack, w))) return false
+    }
+    return true
+  })
+}
+
+export interface PantryMatch { recipe: Recipe; have: number; needed: number }
+
+/**
+ * Ranks recipes by how many of their ingredients are already at home. The input
+ * is a plain list of names, so a camera scan can use this later without changes.
+ * Anything not counted for calories (water, salt, spices) is assumed to be there.
+ */
+export function rankByPantry(recipes: Recipe[], pantry: string[]): PantryMatch[] {
+  return recipes
+    .map((recipe) => {
+      const needed = recipe.ingredients.filter((i) => !i.ignoreCalories)
+      const have = needed.filter((i) => pantry.some((p) => nameMatches(i.name, p))).length
+      return { recipe, have, needed: needed.length }
+    })
+    .filter((m) => m.have > 0)
+    .sort((a, b) => b.have / b.needed - a.have / a.needed || b.have - a.have)
+}

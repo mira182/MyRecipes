@@ -1,0 +1,149 @@
+{
+  "common": {
+    "loading": "Načítání…", "close": "Zavřít", "cancel": "Zrušit", "save": "Uložit", "saved": "Uloženo.", "add": "Přidat",
+    "edit": "Upravit", "delete": "Smazat", "back": "Zpět", "removeItem": "Odebrat: {{name}}",
+    "chipHint": "Napište a stiskněte Enter",
+    "offlineBanner": "Jste offline. Můžete si prohlížet data uložená v tomto zařízení, ale nemůžete nic měnit.",
+    "updateReady": "Je k dispozici nová verze. Před aktualizací si uložte práci.", "update": "Aktualizovat"
+  },
+  "nav": { "label": "Hlavní nabídka", "recipes": "Recepty", "plan": "Plán", "shopping": "Nákup", "foods": "Potraviny", "settings": "Nastavení" },
+  "units": { "g": "g", "kg": "kg", "ml": "ml", "l": "l", "pc": "ks", "none": "bez množství" },
+  "categories": {
+    "chicken": "Kuřecí", "beef": "Hovězí", "pork": "Vepřové", "fish": "Ryby a mořské plody", "otherMeat": "Ostatní maso",
+    "vegetarian": "Vegetariánské", "vegan": "Veganské", "soup": "Polévky", "salad": "Saláty", "pasta": "Těstoviny",
+    "sideDish": "Přílohy", "baking": "Pečení", "dessert": "Dezerty", "drink": "Nápoje", "other": "Ostatní"
+  },
+  "meals": { "breakfast": "Snídaně", "lunch": "Oběd", "dinner": "Večeře", "snack": "Svačina" },
+  "auth": {
+    "login": "Přihlásit se", "register": "Vytvořit účet", "name": "Jméno", "email": "E-mail", "password": "Heslo",
+    "passwordHint": "Použijte alespoň 10 znaků.", "inviteRequired": "Kód pozvánky", "inviteOptional": "Kód pozvánky (nepovinný)",
+    "haveAccount": "Už mám účet", "noAccount": "Vytvořit nový účet"
+  },
+  "recipes": {
+    "title": "Recepty", "add": "Přidat recept", "emptyTitle": "Zatím žádné recepty",
+    "emptyText": "Přidejte svůj první recept. Ingredience můžete vložit jako text a americké jednotky se převedou na metrické.",
+    "count_one": "{{count}} recept", "count_few": "{{count}} recepty", "count_many": "{{count}} receptu", "count_other": "{{count}} receptů"
+  },
+  "search": {
+    "text": "Hledat v názvech, ingrediencích, štítcích a postupu", "suitableFor": "Vhodné pro", "filters": "Filtry", "any": "Vše", "maxKcal": "Max. kcal na porci",
+    "maxMinutes": "Max. počet minut", "owner": "Čí recepty",
+    "owners": { "all": "Všechny", "mine": "Moje", "household": "Sdílené s domácností" },
+    "tags": "Má všechny tyto štítky", "include": "Obsahuje tyto ingredience", "exclude": "Neobsahuje",
+    "excludeHint": "Porovnávají se jen názvy ingrediencí. Pokud máte alergii, vždy zkontrolujte celý recept.",
+    "pantry": "Mám doma",
+    "pantryHint": "Nejdříve se zobrazí recepty, pro které máte nejvíce ingrediencí. Ingredience, které se nepočítají do kalorií, například voda nebo sůl, se neberou v úvahu.",
+    "match": "Ingredience, které máte: {{have}} z {{needed}}", "clear": "Vymazat filtry"
+  },
+  "recipe": {
+    "back": "Recepty", "category": "Kategorie", "servings": "Porce", "fewer": "Méně porcí", "more": "Více porcí",
+    "minutesValue": "{{value}} min", "ingredients": "Ingredience", "steps": "Postup", "noSteps": "Postup není vyplněný.",
+    "openSource": "Původní recept", "sharedLabel": "Sdílený", "toShopping": "Přidat na nákupní seznam", "toPlan": "Přidat do plánu",
+    "addedToShopping": "Přidáno na nákupní seznam.",
+    "deleteQuestion": "Smazat tento recept? Zmizí také z jídelníčků. Tuto akci nelze vrátit zpět.",
+    "scaledHint": "Množství uvedená v poznámkách a postupu se nepřepočítávají. Platí pro původní počet porcí ({{servings}})."
+  },
+  "nutrition": {
+    "perPortion": "na porci", "total_one": "{{value}} na {{portions}} porci",
+    "total_few": "{{value}} na {{portions}} porce", "total_many": "{{value}} na {{portions}} porce", "total_other": "{{value}} na {{portions}} porcí",
+    "protein": "Bílkoviny", "carbs": "Sacharidy", "fat": "Tuky",
+    "incompleteShort": "Neúplné kalorie",
+    "incomplete": "Kalorie nejsou úplné. Nezapočítáno: {{names}}."
+  },
+  "form": {
+    "newTitle": "Nový recept", "editTitle": "Upravit recept", "title": "Název receptu", "minutes": "Celkový čas (minuty)",
+    "meals": "Vhodné pro (používá plánovač jídel)", "tags": "Štítky", "source": "Odkaz na původní recept (nepovinný)",
+    "photo": "Fotka", "photoPreview": "Náhled fotky", "addPhoto": "Přidat fotku", "changePhoto": "Změnit fotku", "removePhoto": "Odebrat fotku",
+    "photoHint": "JPEG, PNG nebo WebP, nejvýše 15 MB. Údaje o poloze se při uložení odstraní. V seznamu receptů vypadají nejlépe fotky na šířku.",
+    "photoFailed": "Recept byl uložen, ale změna fotky ne. Zkuste to znovu tlačítkem Uložit nebo vyberte jinou fotku.",
+    "share": "Sdílet s mojí domácností", "paste": "Vložte ingredience, každou na nový řádek",
+    "pastePlaceholder": "500 g kuřecích prsou\n2 lžíce oleje\n1 1/2 cups flour", "convert": "Přidat a převést na metrické jednotky",
+    "converted_one": "Z amerických jednotek byla převedena {{count}} ingredience.",
+    "converted_few": "Z amerických jednotek byly převedeny {{count}} ingredience.",
+    "converted_many": "Z amerických jednotek bylo převedeno {{count}} ingredience.",
+    "converted_other": "Z amerických jednotek bylo převedeno {{count}} ingrediencí.",
+    "convertedHint": "Zkontrolujte prosím množství. U běžných potravin se hrnky převádějí na přibližnou hmotnost, u ostatních zůstávají mililitry. „oz“ se bere jako hmotnost.",
+    "addIngredient": "Přidat ingredienci", "ingredientName": "Ingredience", "amount": "Množství", "unit": "Jednotka", "note": "Poznámka (nepovinná)",
+    "linkFood": "Najít kalorie", "changeFood": "Změnit potravinu", "ignore": "Nepočítat kalorie",
+    "needsAmount": "Aby se kalorie započítaly, zadejte množství.",
+    "needsPiece": "Aby se kalorie započítaly, zadejte hmotnost jednoho kusu.",
+    "needsDensity": "Pro převod mezi ml a g zadejte, kolik gramů váží 1 ml.",
+    "steps": "Postup, každý krok na nový řádek", "stepsPlaceholder": "Nakrájejte maso.\nSmažte 10 minut.",
+    "convertSteps": "Převést °F, palce a americké jednotky v postupu"
+  },
+  "food": {
+    "ingredient": "ingredience", "new": "Nová potravina", "edit": "Upravit potravinu", "name": "Název", "basis": "Hodnoty jsou na", "kcal": "Kalorie (kcal)",
+    "kcalHint": "Hodnoty můžete opsat z MyFitnessPal nebo z obalu. Ověřte, že platí na 100 g nebo 100 ml.",
+    "density": "Hmotnost 1 ml (g)", "pieceGrams": "Hmotnost 1 kusu (g)",
+    "conversionHint": "Nepovinné. Vyplňte, jen pokud je potravina v receptu uvedená v jiné jednotce. Navržené hmotnosti 1 ml jsou přibližné.",
+    "check": "Zkontrolovat a uložit", "checkHint": "Před uložením hodnoty zkontrolujte. Potravinu můžete také přejmenovat. Hlavně u nápojů ověřte, jestli hodnoty platí na 100 g, nebo na 100 ml.",
+    "pickTitle": "Kalorie: {{name}}", "search": "Hledat potraviny", "searchButton": "Hledat", "noneSaved": "Nenalezeny žádné uložené potraviny.",
+    "noResults": "Nic nebylo nalezeno. Zkuste jednodušší název nebo potravinu přidejte ručně.",
+    "tabs": { "saved": "Moje potraviny", "usda": "Základní potraviny", "off": "Balené potraviny", "new": "Zadat hodnoty" },
+    "hints": {
+      "usda": "Databáze USDA. Hledejte anglicky, například „chicken breast raw“.",
+      "off": "Databáze Open Food Facts. Hledejte česky nebo anglicky, případně zadejte čárový kód. Údaje přidávají sami uživatelé, proto je porovnejte s obalem."
+    },
+    "sources": { "manual": "Zadáno ručně", "usda": "USDA", "off": "Open Food Facts" }
+  },
+  "foods": {
+    "title": "Moje potraviny", "add": "Přidat potravinu",
+    "intro": "Vaše uložené potraviny a jejich kalorie. Když některou změníte, přepočítají se všechny recepty, které ji používají.",
+    "deleteQuestion": "Smazat „{{name}}“?"
+  },
+  "plan": {
+    "title": "Jídelníček", "previous": "Předchozí týden", "next": "Další týden", "today": "dnes", "target": "Kalorie na den (kcal)",
+    "meals": "Naplánovat tato jídla", "generate": "Vytvořit plán na tento týden",
+    "generateHint": "Plánovač vybere recepty a velikost porcí tak, aby se co nejvíce přiblížil vašim denním kaloriím. Použije jen recepty s úplnými kaloriemi, které jsou označené jako vhodné pro dané jídlo. Pokud máte receptů málo, nemusí se do cíle trefit.",
+    "replaceQuestion": "Nahradí se vše, co je naplánované na všech sedm dní tohoto týdne, včetně ručně přidaných jídel.",
+    "emptyMeals": "Nenašly se žádné vhodné recepty s úplnými kaloriemi pro: {{meals}}.",
+    "incomplete": "Některé recepty mají neúplné kalorie, takže skutečný součet může být vyšší.",
+    "toShopping": "Přidat týden na nákupní seznam",
+    "addedToShopping": "Ingredience na celý týden byly přidány na nákupní seznam. Pokud je přidáte znovu, množství se zvýší.",
+    "addTitle": "Přidat do jídelníčku", "addTo": "Přidat: {{meal}}, {{day}}", "recipe": "Recept", "choose": "Vyberte recept", "day": "Den",
+    "meal": "Jídlo", "myPortions": "Moje porce"
+  },
+  "shopping": {
+    "title": "Nákupní seznam", "sharedWith": "Sdíleno s domácností: {{name}}", "add": "Přidat položku", "placeholder": "Například: 2 l mléka",
+    "empty": "Nákupní seznam je prázdný.", "clear": "Odebrat zaškrtnuté položky",
+    "clearQuestion": "Odebrat ze seznamu všechny zaškrtnuté položky?"
+  },
+  "settings": {
+    "title": "Nastavení", "language": "Jazyk", "theme": "Vzhled",
+    "themes": { "system": "Podle zařízení", "light": "Světlý", "dark": "Tmavý" },
+    "profile": "Profil", "goal": "Denní kalorický cíl (kcal)", "password": "Změnit heslo",
+    "currentPassword": "Současné heslo", "newPassword": "Nové heslo",
+    "passwordHint": "Ostatní zařízení budou odhlášena.", "sources": "Údaje o potravinách",
+    "sourcesText": "Údaje o balených potravinách pocházejí od přispěvatelů Open Food Facts a jsou dostupné pod licencí ODbL. Údaje o základních potravinách pocházejí z USDA FoodData Central.",
+    "logout": "Odhlásit se"
+  },
+  "household": {
+    "title": "Domácnost",
+    "intro": "Členové domácnosti mají společný nákupní seznam a mohou sdílet recepty. Jídelníčky zůstávají soukromé. Když se připojíte, položky z vašeho nákupního seznamu se přesunou do společného.",
+    "name": "Název domácnosti", "create": "Vytvořit", "code": "Kód pozvánky", "join": "Připojit se",
+    "roles": { "owner": "správce", "member": "člen" },
+    "invite": "Pozvat někoho", "codeHint": "Pošlete tento kód člověku, kterého zvete. Lze ho použít jen jednou, platí 7 dní a znovu se nezobrazí. Dá se zadat při vytváření účtu nebo v Nastavení.",
+    "remove": "Odebrat", "removeQuestion": "Odebrat tohoto člena z domácnosti: {{name}}? Recepty, které s ní sdílí, už nebudou sdílené.",
+    "leave": "Opustit domácnost",
+    "leaveQuestion": "Vaše recepty už nebudou sdílené a ztratíte přístup k receptům ostatních členů. Nákupní seznam zůstane domácnosti. Pokud v ní kromě vás nikdo není, zůstane vám."
+  },
+  "errors": {
+    "server": "Něco se nepovedlo. Zkuste to prosím znovu.", "offline": "Nelze se připojit. Zkontrolujte připojení a zkuste to znovu.",
+    "invalid": "Některé hodnoty nejsou platné. Zkontrolujte je prosím.", "notFound": "Položka neexistuje, nebo k ní nemáte přístup.",
+    "forbidden": "Tento požadavek není povolený.", "signedOut": "Přihlaste se prosím znovu.",
+    "tooMany": "Příliš mnoho pokusů. Počkejte minutu a zkuste to znovu.", "badLogin": "Nesprávný e-mail nebo heslo.",
+    "badPassword": "Současné heslo není správné.", "emailTaken": "Účet s tímto e-mailem už existuje.",
+    "emailInvalid": "Zadejte platný e-mail.", "nameRequired": "Zadejte název nebo jméno.", "passwordShort": "Heslo musí mít alespoň 10 znaků.",
+    "inviteRequired": "K vytvoření účtu potřebujete kód pozvánky.", "badInvite": "Kód pozvánky je nesprávný, už neplatí nebo byl použit.",
+    "alreadyInHousehold": "Už jste v nějaké domácnosti.", "noHousehold": "Chcete-li sdílet recepty, nejdříve vytvořte domácnost nebo se k nějaké připojte.",
+    "ownerOnly": "Tohle může udělat jen správce domácnosti.", "foodInUse": "Tuto potravinu používá některý recept, proto ji nelze smazat.",
+    "searchFailed": "Databáze potravin není dostupná. Zkuste to později nebo zadejte hodnoty ručně.",
+    "searchBusy": "Příliš mnoho hledání potravin. Počkejte minutu a zkuste to znovu.", "searchShort": "Zadejte alespoň 2 znaky.",
+    "usdaKeyMissing": "Hledání základních potravin zatím není nastavené. Správce aplikace musí přidat bezplatný klíč USDA.",
+    "nothingToPlan": "Nenašly se žádné vhodné recepty. Zkontrolujte, jestli mají úplné kalorie a jsou označené pro vybraná jídla.",
+    "imageInvalid": "Tuto fotku nelze použít. Vyberte obrázek ve formátu JPEG, PNG nebo WebP.", "imageTooLarge": "Fotka je příliš velká. Limit je 15 MB.",
+    "kcalRequired": "Zadejte kalorie v rozmezí 0 až 1000 kcal.", "macroRange": "Bílkoviny, sacharidy ani tuky nemohou přesáhnout 100 g.",
+    "goalRange": "Zadejte denní cíl v rozmezí 500 až 10 000 kcal.", "mealsRequired": "Vyberte alespoň jedno jídlo.",
+    "recipeRequired": "Vyberte recept.", "titleRequired": "Zadejte název receptu.", "servingsRequired": "Zadejte počet porcí.",
+    "ingredientsRequired": "Přidejte alespoň jednu ingredienci.", "urlInvalid": "Odkaz musí začínat http:// nebo https://."
+  }
+}

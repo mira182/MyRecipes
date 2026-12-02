@@ -1,0 +1,146 @@
+{
+  "common": {
+    "loading": "Loading…", "close": "Close", "cancel": "Cancel", "save": "Save", "saved": "Saved.", "add": "Add",
+    "edit": "Edit", "delete": "Delete", "back": "Back", "removeItem": "Remove {{name}}",
+    "chipHint": "Type and press Enter",
+    "offlineBanner": "You're offline. You can view data already saved on this device, but you can't make changes.",
+    "updateReady": "A new version is ready. Save your work before updating.", "update": "Update"
+  },
+  "nav": { "label": "Main menu", "recipes": "Recipes", "plan": "Plan", "shopping": "Shopping", "foods": "Foods", "settings": "Settings" },
+  "units": { "g": "g", "kg": "kg", "ml": "ml", "l": "l", "pc": "pcs", "none": "no amount" },
+  "categories": {
+    "chicken": "Chicken", "beef": "Beef", "pork": "Pork", "fish": "Fish and seafood", "otherMeat": "Other meat",
+    "vegetarian": "Vegetarian", "vegan": "Vegan", "soup": "Soup", "salad": "Salad", "pasta": "Pasta",
+    "sideDish": "Side dish", "baking": "Baking", "dessert": "Dessert", "drink": "Drink", "other": "Other"
+  },
+  "meals": { "breakfast": "Breakfast", "lunch": "Lunch", "dinner": "Dinner", "snack": "Snack" },
+  "auth": {
+    "login": "Sign in", "register": "Create account", "name": "Name", "email": "Email", "password": "Password",
+    "passwordHint": "Use at least 10 characters.", "inviteRequired": "Invite code", "inviteOptional": "Invite code (optional)",
+    "haveAccount": "I already have an account", "noAccount": "Create a new account"
+  },
+  "recipes": {
+    "title": "Recipes", "add": "Add recipe", "emptyTitle": "No recipes yet",
+    "emptyText": "Add your first recipe. You can paste its ingredients, and US units will be converted to metric.",
+    "count_one": "{{count}} recipe", "count_other": "{{count}} recipes"
+  },
+  "search": {
+    "text": "Search names, ingredients, tags and steps", "suitableFor": "Suitable for", "filters": "Filters", "any": "Any", "maxKcal": "Max. kcal per portion",
+    "maxMinutes": "Max. minutes", "owner": "Whose recipes",
+    "owners": { "all": "All", "mine": "Mine", "household": "Shared with the household" },
+    "tags": "Has all these tags", "include": "Contains these ingredients", "exclude": "Doesn't contain",
+    "excludeHint": "This only compares ingredient names. If you have an allergy, always check the full recipe.",
+    "pantry": "I have at home",
+    "pantryHint": "Recipes that use the most of what you have come first. Ingredients not counted for calories, such as water or salt, are ignored.",
+    "match": "You have {{have}} of {{needed}} ingredients", "clear": "Clear filters"
+  },
+  "recipe": {
+    "back": "Recipes", "category": "Category", "servings": "Portions", "fewer": "Fewer portions", "more": "More portions",
+    "minutesValue": "{{value}} min", "ingredients": "Ingredients", "steps": "Steps", "noSteps": "No steps added.",
+    "openSource": "Original recipe", "sharedLabel": "Shared", "toShopping": "Add to shopping list", "toPlan": "Add to plan",
+    "addedToShopping": "Added to the shopping list.",
+    "deleteQuestion": "Delete this recipe? It will also disappear from meal plans. This can't be undone.",
+    "scaledHint": "Amounts written in notes and steps don't change. They're for the original number of portions ({{servings}})."
+  },
+  "nutrition": {
+    "perPortion": "per portion", "total_one": "{{value}} for {{portions}} portion",
+    "total_other": "{{value}} for {{portions}} portions", "protein": "Protein", "carbs": "Carbs", "fat": "Fat",
+    "incompleteShort": "Calories incomplete",
+    "incomplete": "Calories are incomplete. Not counted: {{names}}."
+  },
+  "form": {
+    "newTitle": "New recipe", "editTitle": "Edit recipe", "title": "Recipe name", "minutes": "Total time (minutes)",
+    "meals": "Suitable for (used by the meal planner)", "tags": "Tags", "source": "Link to the original recipe (optional)",
+    "photo": "Photo", "photoPreview": "Photo preview", "addPhoto": "Add photo", "changePhoto": "Change photo", "removePhoto": "Remove photo",
+    "photoHint": "JPEG, PNG or WebP, up to 15 MB. Location data is removed when you save. Wide photos look best on the recipe list.",
+    "photoFailed": "The recipe was saved, but the photo change wasn't. Press Save to try again, or choose another photo.",
+    "share": "Share with my household", "paste": "Paste ingredients, one per line",
+    "pastePlaceholder": "1 1/2 cups flour\n8 oz chicken breast\n2 eggs", "convert": "Add and convert to metric",
+    "converted_one": "{{count}} ingredient was converted from US units.",
+    "converted_other": "{{count}} ingredients were converted from US units.",
+    "convertedHint": "Please check the amounts. Cups of common foods use an approximate weight; others stay in ml. “oz” is treated as weight.",
+    "addIngredient": "Add ingredient", "ingredientName": "Ingredient", "amount": "Amount", "unit": "Unit", "note": "Note (optional)",
+    "linkFood": "Find calories", "changeFood": "Change food", "ignore": "Don't count calories",
+    "needsAmount": "Enter an amount to count its calories.",
+    "needsPiece": "To count calories, enter how much one piece weighs.",
+    "needsDensity": "To convert between ml and g, enter how many grams 1 ml weighs.",
+    "steps": "Steps, one per line", "stepsPlaceholder": "Cut the chicken.\nFry for 10 minutes.",
+    "convertSteps": "Convert °F, inches and US units in the steps"
+  },
+  "food": {
+    "ingredient": "ingredient", "new": "New food", "edit": "Edit food", "name": "Name", "basis": "Values are per", "kcal": "Calories (kcal)",
+    "kcalHint": "You can copy values from MyFitnessPal or the packaging. Make sure they're for 100 g or 100 ml.",
+    "density": "Weight of 1 ml (g)", "pieceGrams": "Weight of 1 piece (g)",
+    "conversionHint": "Optional. Only needed when a recipe measures this food in a different unit. Suggested weights per ml are approximate.",
+    "check": "Check and save", "checkHint": "Check the values before saving. You can also rename the food. Check whether they're per 100 g or 100 ml, especially for drinks.",
+    "pickTitle": "Calories: {{name}}", "search": "Search foods", "searchButton": "Search", "noneSaved": "No saved foods found.",
+    "noResults": "Nothing found. Try a simpler name, or add the food yourself.",
+    "tabs": { "saved": "My foods", "usda": "Basic foods", "off": "Packaged foods", "new": "Enter values" },
+    "hints": {
+      "usda": "USDA database. Search in English, for example “chicken breast raw”.",
+      "off": "Open Food Facts database. Search in Czech or English, or enter a barcode. People add this data themselves, so compare it with the packaging."
+    },
+    "sources": { "manual": "Entered by hand", "usda": "USDA", "off": "Open Food Facts" }
+  },
+  "foods": {
+    "title": "My foods", "add": "Add food",
+    "intro": "Your saved foods and their calories. If you change one, every recipe that uses it is updated.",
+    "deleteQuestion": "Delete “{{name}}”?"
+  },
+  "plan": {
+    "title": "Meal plan", "previous": "Previous week", "next": "Next week", "today": "today", "target": "Calories per day (kcal)",
+    "meals": "Plan these meals", "generate": "Create a plan for this week",
+    "generateHint": "The planner chooses your recipes and portion sizes to get close to your daily calories. It only uses recipes with complete calories that are marked as suitable for each meal. With only a few recipes, it may miss the target.",
+    "replaceQuestion": "This will replace everything planned for all seven days of this week, including meals you added yourself.",
+    "emptyMeals": "No suitable recipes with complete calories were found for: {{meals}}.",
+    "incomplete": "Some recipes have incomplete calories, so the real total may be higher.",
+    "toShopping": "Add the week to the shopping list",
+    "addedToShopping": "The week's ingredients were added to the shopping list. Adding them again will increase the amounts.",
+    "addTitle": "Add to meal plan", "addTo": "Add: {{meal}}, {{day}}", "recipe": "Recipe", "choose": "Choose a recipe", "day": "Day",
+    "meal": "Meal", "myPortions": "My portions"
+  },
+  "shopping": {
+    "title": "Shopping list", "sharedWith": "Shared with: {{name}}", "add": "Add an item", "placeholder": "For example: 2 l milk",
+    "empty": "Your shopping list is empty.", "clear": "Remove ticked items",
+    "clearQuestion": "Remove all ticked items from the list?"
+  },
+  "settings": {
+    "title": "Settings", "language": "Language", "theme": "Theme",
+    "themes": { "system": "Same as device", "light": "Light", "dark": "Dark" },
+    "profile": "Profile", "goal": "Daily calorie goal (kcal)", "password": "Change password",
+    "currentPassword": "Current password", "newPassword": "New password",
+    "passwordHint": "Your other devices will be signed out.", "sources": "Food data",
+    "sourcesText": "Packaged food data comes from Open Food Facts contributors, under the ODbL licence. Basic food data comes from USDA FoodData Central.",
+    "logout": "Sign out"
+  },
+  "household": {
+    "title": "Household",
+    "intro": "People in a household have one shared shopping list and can share recipes. Meal plans stay private. When you join, the items on your current shopping list move to the shared one.",
+    "name": "Household name", "create": "Create", "code": "Invite code", "join": "Join",
+    "roles": { "owner": "owner", "member": "member" },
+    "invite": "Invite someone", "codeHint": "Send this code to the person you're inviting. It works once, expires in 7 days and won't be shown again. They can use it to create an account, or enter it in Settings.",
+    "remove": "Remove", "removeQuestion": "Remove {{name}} from the household? Their recipes will no longer be shared with it.",
+    "leave": "Leave household",
+    "leaveQuestion": "Your recipes will no longer be shared, and you'll lose access to other members' recipes. The shopping list stays with the household. If you're the last member, you keep it."
+  },
+  "errors": {
+    "server": "Something went wrong. Please try again.", "offline": "Can't connect. Check your connection and try again.",
+    "invalid": "Some of the values aren't valid. Please check them.", "notFound": "This doesn't exist, or you don't have access to it.",
+    "forbidden": "This request isn't allowed.", "signedOut": "Please sign in again.",
+    "tooMany": "Too many attempts. Wait a minute and try again.", "badLogin": "Wrong email or password.",
+    "badPassword": "Your current password is wrong.", "emailTaken": "An account with this email already exists.",
+    "emailInvalid": "Enter a valid email address.", "nameRequired": "Enter a name.", "passwordShort": "The password must have at least 10 characters.",
+    "inviteRequired": "You need an invite code to create an account.", "badInvite": "The invite code is wrong, expired or already used.",
+    "alreadyInHousehold": "You're already in a household.", "noHousehold": "To share recipes, join or create a household first.",
+    "ownerOnly": "Only the household owner can do this.", "foodInUse": "A recipe uses this food, so it can't be deleted.",
+    "searchFailed": "The food database isn't available. Try again later, or enter the values yourself.",
+    "searchBusy": "Too many food searches. Wait a minute and try again.", "searchShort": "Enter at least 2 characters.",
+    "usdaKeyMissing": "Basic food search isn't set up yet. The person who runs this app needs to add a free USDA key.",
+    "nothingToPlan": "No suitable recipes. Check that their calories are complete and they're marked for the meals you chose.",
+    "imageInvalid": "This photo can't be used. Choose a JPEG, PNG or WebP image.", "imageTooLarge": "The photo is too large. The limit is 15 MB.",
+    "kcalRequired": "Enter calories between 0 and 1000 kcal.", "macroRange": "Protein, carbs and fat can't be more than 100 g each.",
+    "goalRange": "Enter a daily goal between 500 and 10,000 kcal.", "mealsRequired": "Choose at least one meal.",
+    "recipeRequired": "Choose a recipe.", "titleRequired": "Enter a recipe name.", "servingsRequired": "Enter the number of portions.",
+    "ingredientsRequired": "Add at least one ingredient.", "urlInvalid": "The link must start with http:// or https://."
+  }
+}

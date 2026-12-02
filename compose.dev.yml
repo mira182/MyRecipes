@@ -1,0 +1,10 @@
+# Database for development and tests only, reachable only from this computer.
+name: myrecipes-dev
+services:
+  db:
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: recipes, POSTGRES_PASSWORD: dev-only, POSTGRES_DB: recipes }
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["dbdata:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U recipes"], interval: 2s, retries: 30 }
+volumes: { dbdata: {} }

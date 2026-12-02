@@ -1,0 +1,97 @@
+# MyRecipes
+
+A self-hosted recipe app you can install on your phone (PWA), in English and Czech. It scales
+ingredients, counts calories, plans meals and keeps a shopping list your household can share.
+
+## Run it
+
+You need Docker.
+
+1. Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD`. Add a USDA key if you want basic-food search.
+2. Start the app: `docker compose up -d --build`
+3. Open <http://localhost:8080> in Chrome, Edge or Firefox and create your account **straight away**,
+   before making the app available to other devices. The first account doesn't need an invite.
+   After that, create a household in Settings and invite people from there.
+
+The sign-in cookie only works over HTTPS. Chrome, Edge and Firefox also accept it on `localhost`, but
+Safari may not.
+
+### Use it on your phone
+
+Installing the app, using it offline and using the camera later all need HTTPS.
+
+- **Tailscale (private, recommended for home use):** install it on the computer and phones, then run
+  `tailscale serve --bg 8080` on the computer. The app is available only to devices on your Tailscale
+  network.
+- **Your own domain (public):** point the domain at your server, open ports 80 and 443, and set `DOMAIN`
+  in `.env`. Then run `docker compose --profile domain up -d --build`. Caddy gets the HTTPS certificate.
+
+Open the HTTPS address on the phone and choose **Install app** or **Add to Home Screen**. If sign-in
+returns "This request isn't allowed", your proxy is changing the `Host` header. Add
+`APP_ORIGIN: https://your-address` to the app's environment in `compose.yml`.
+
+### Back up and restore
+
+Create a backup in `backups/`, then copy it to another device:
+
+    docker compose exec db pg_dump -U recipes -d recipes -Fc -f /backups/recipes.dump
+
+Restoring **replaces the current data**:
+
+    docker compose stop app
+    docker compose exec db pg_restore -U recipes -d recipes --clean --if-exists /backups/recipes.dump
+    docker compose start app
+
+`docker compose down` keeps your data. `docker compose down -v` **deletes it**.
+
+### Forgotten password
+
+    docker compose exec app node server/src/resetPassword.ts someone@example.com
+
+## Change it
+
+| What | Where |
+| --- | --- |
+| Colours, light and dark (Mealie's palette) | `web/src/theme.css` (install-screen colours: `web/vite.config.ts`) |
+| Texts | `web/src/locales/*.json` |
+| Add a language | Add a locale file, then list it in `web/src/settings.ts`, `useFormat` in `web/src/ui.tsx` and the tests |
+| Categories | `CATEGORIES` in `shared/src/types.ts`, plus their names in the locale files |
+| Units and approximate densities | `shared/src/units.ts`, `shared/src/density.ts` |
+| Food databases | `server/src/foodSearch.ts` |
+| Database structure | Add a new numbered file to `server/migrations/`. Never edit one that has already run |
+
+## How calories work
+
+Each ingredient is linked to a saved food with values per 100 g or 100 ml. Converting between ml and g
+needs the weight of 1 ml, and counting pieces needs the weight of one piece. If something is missing,
+the recipe is marked as incomplete and the meal planner won't use it. Nothing is guessed silently.
+
+MyFitnessPal isn't connected: third-party sources report that its API is closed to new developers. You
+can look up a food there and type in its values. If you get API access, add it in `foodSearch.ts`.
+
+## Photos
+
+Each recipe can have one photo: JPEG, PNG or WebP, up to 15 MB. The server saves it as WebP in a large and
+a small size, and removes hidden data such as the location. Photos are stored in Postgres, so the backup
+above includes them. Only people who can see a recipe can open its photo. Photos you've already viewed
+are saved for offline use until you sign out, or until they're cleared to make room. To change the size
+or quality, edit `server/src/images.ts`; this affects only new uploads.
+
+## Camera feature (later)
+
+`rankByPantry(recipes, names)` in `shared/src/search.ts` already powers the **I have at home** filter.
+A camera feature only needs to turn a photo into a list of names, let the user correct it, and pass it
+to that function. Send photos through the server, so the image recognition key never reaches the phone.
+
+## Develop
+
+You need Node 24 and Docker. Copy `.env.dev.example` to `.env.dev`, then run:
+
+    npm install
+    npm run db
+    npm run dev:server
+    npm run dev:web
+
+Run the last two in separate terminals, then open <http://localhost:5173>. To check everything, run
+`npm run typecheck`, `npm test` and `npm run build`. The tests erase and recreate only the
+`recipes_test` database.

@@ -1,0 +1,162 @@
+import { describe, expect, it } from 'vitest'
+import {
+  addDays, convertText, displayAmount, EMPTY_FILTER, filterRecipes, generatePlan, parseIngredient, parseNumber,
+  rankByPantry, recipeNutrition, sameWord, scaleAmount, type Food, type Ingredient, type Recipe,
+} from '../src/index.ts'
+
+const food = (over: Partial<Food> = {}): Food => ({
+  id: 'f', name: 'x', basis: 'g', kcal: 100, protein: 10, carbs: 5, fat: 2, density: null, pieceGrams: null,
+  source: 'manual', sourceId: null, ...over,
+})
+const ing = (over: Partial<Ingredient> = {}): Ingredient => ({
+  name: 'x', amount: 100, unit: 'g', note: '', foodId: 'f', ignoreCalories: false, food: food(), ...over,
+})
+const recipe = (over: Partial<Recipe> = {}): Recipe => ({
+  id: 'r', ownerId: 'me', ownerName: 'Me', shared: false, image: null, updatedAt: '', title: 'Test', category: 'other',
+  meals: ['lunch'], tags: [], servings: 1, minutes: 20, sourceUrl: null, steps: [], ingredients: [ing()], ...over,
+})
+
+describe('parseIngredient', () => {
+  it.each([
+    ['1 1/2 cups all-purpose flour, sifted', 'all-purpose flour', 188, 'g'],
+    ['1-1/2 cups milk', 'milk', 355, 'ml'],
+    ['1½ cups milk', 'milk', 355, 'ml'],
+    ['½ lb ground beef', 'ground beef', 227, 'g'],
+    ['8 oz cream cheese', 'cream cheese', 227, 'g'],
+    ['8 fl oz water', 'water', 237, 'ml'],
+    ['2 large eggs', 'large eggs', 2, 'pc'],
+    ['1 (14.5 oz) can diced tomatoes', 'diced tomatoes', 411, 'g'],
+    ['2 (8-ounce) packages cream cheese', 'cream cheese', 454, 'g'],
+    ['1 stick butter', 'butter', 113, 'g'],
+    ['2 T olive oil', 'olive oil', 30, 'ml'],
+    ['1 t salt', 'salt', 5, 'ml'],
+    ['1 cup butter beans', 'butter beans', 237, 'ml'],
+    ['200g mouky', 'mouky', 200, 'g'],
+    ['1,5 l vody', 'vody', 1500, 'ml'],
+    ['0,125 l mléka', 'mléka', 125, 'ml'],
+    ['1,000 g potatoes', 'potatoes', 1000, 'g'],
+    ['20 dkg šunky', 'šunky', 200, 'g'],
+    ['2 lžíce oleje', 'oleje', 30, 'ml'],
+    ['1 lžička soli', 'soli', 5, 'ml'],
+    ['3 garlic cloves', 'garlic cloves', 3, 'pc'],
+    ['2 lemons', 'lemons', 2, 'pc'],
+  ])('%s', (line, name, amount, unit) => {
+    expect(parseIngredient(line)).toMatchObject({ name, amount, unit })
+  })
+  it('keeps notes, ranges and unmeasured ingredients', () => {
+    expect(parseIngredient('1 onion, finely chopped')).toMatchObject({ name: 'onion', note: 'finely chopped' })
+    expect(parseIngredient('1-2 tbsp honey')).toMatchObject({ name: 'honey', amount: 15, unit: 'ml', note: '15–30 ml' })
+    expect(parseIngredient('2 až 3 cibule')).toMatchObject({ name: 'cibule', amount: 2, unit: 'pc', note: '2–3' })
+    expect(parseIngredient('Salt to taste')).toMatchObject({ name: 'Salt', amount: null, unit: null, ignoreCalories: true })
+    expect(parseIngredient('  ')).toBeNull()
+  })
+})
+
+describe('numbers and text conversion', () => {
+  it('parses numbers', () => {
+    expect(parseNumber('1 1/2')).toBe(1.5)
+    expect(parseNumber('2,5')).toBe(2.5)
+    expect(parseNumber('1/0')).toBeNull()
+    expect(parseNumber('abc')).toBeNull()
+  })
+  it.each([
+    ['Bake at 350°F for 20 minutes', 'Bake at 175 °C for 20 minutes'],
+    ['Heat to 400 degrees F.', 'Heat to 205 °C.'],
+    ['350°F (180°C)', '180 °C'],
+    ['180°C / 350°F', '180 °C'],
+    ['350-375°F', '175–190 °C'],
+    ['Use a 9x13-inch pan', 'Use a 23 × 33 cm pan'],
+    ['Cut ½-inch cubes', 'Cut 1.5 cm cubes'],
+    ['Add 1 1/2 cups water.', 'Add 355 ml water.'],
+    ['Add 1-2 tablespoons oil', 'Add 15–30 ml oil'],
+    ['Cook for 5 to 10 minutes with 2 eggs', 'Cook for 5 to 10 minutes with 2 eggs'],
+  ])('%s', (input, output) => expect(convertText(input)).toBe(output))
+})
+
+describe('scaling and calories', () => {
+  it('scales and changes display units', () => {
+    expect(scaleAmount(300, 4, 6)).toBe(450)
+    expect(displayAmount(1250, 'g')).toEqual({ value: 1.25, unit: 'kg' })
+    expect(displayAmount(999.6, 'ml')).toEqual({ value: 1, unit: 'l' })
+  })
+  it('converts through density and piece weight, in both directions', () => {
+    expect(recipeNutrition([ing({ unit: 'ml', food: food({ density: 0.5 }) })]).kcal).toBe(50)
+    expect(recipeNutrition([ing({ unit: 'g', food: food({ basis: 'ml', density: 0.5 }) })]).kcal).toBe(200)
+    expect(recipeNutrition([ing({ amount: 2, unit: 'pc', food: food({ pieceGrams: 60 }) })]).kcal).toBe(120)
+  })
+  it('reports anything it cannot calculate instead of guessing', () => {
+    const n = recipeNutrition([
+      ing(), ing({ name: 'no food', food: null }), ing({ name: 'no density', unit: 'ml' }),
+      ing({ name: 'no weight', unit: 'pc' }), ing({ name: 'no amount', amount: null, unit: null }),
+      ing({ name: 'salt', food: null, ignoreCalories: true }),
+    ])
+    expect(n.kcal).toBe(100)
+    expect(n.missing).toEqual(['no food', 'no density', 'no weight', 'no amount'])
+  })
+  it('does not present partial macros as a total', () => {
+    expect(recipeNutrition([ing(), ing({ food: food({ fat: null }) })])).toMatchObject({ protein: 20, fat: null })
+  })
+})
+
+describe('search', () => {
+  it.each([
+    ['egg', 'eggs', true], ['mouka', 'mouky', true], ['kure', 'kureci', true], ['tomato', 'tomatoes', true],
+    ['egg', 'eggplant', false], ['pea', 'pear', false], ['beef', 'beer', false], ['chicken', 'chickpea', false],
+  ])('%s / %s', (a, b, same) => expect(sameWord(a, b)).toBe(same))
+
+  const soup = recipe({ id: 'soup', title: 'Kuřecí vývar', category: 'soup', tags: ['Rychlé', 'zima'],
+    ingredients: [ing({ name: 'kuřecí prsa' }), ing({ name: 'mrkev' })] })
+  const cake = recipe({ id: 'cake', title: 'Cake', minutes: null, ownerId: 'other', shared: true,
+    ingredients: [ing({ name: 'eggs', amount: 900 }), ing({ name: 'salt', ignoreCalories: true })] })
+  const find = (f: object) => filterRecipes([soup, cake], { ...EMPTY_FILTER, ...f }, 'me').map((r) => r.id)
+
+  it('combines filters and ignores accents', () => {
+    expect(find({ text: 'kureci mrkev' })).toEqual(['soup'])
+    expect(find({ tags: ['rychle'] })).toEqual(['soup'])
+    expect(find({ include: ['egg'] })).toEqual(['cake'])
+    expect(find({ exclude: ['egg'] })).toEqual(['soup'])
+    expect(find({ maxKcal: 500 })).toEqual(['soup'])
+    expect(find({ maxMinutes: 30 })).toEqual(['soup'])
+    expect(find({ owner: 'household' })).toEqual(['cake'])
+    expect(find({ text: 'kureci', category: 'beef' })).toEqual([])
+  })
+  it('finds recipes suitable for any of the chosen meals', () => {
+    const list = [recipe({ id: 'a', meals: ['breakfast'] }), recipe({ id: 'b', meals: ['lunch', 'dinner'] }), recipe({ id: 'c', meals: [] })]
+    const ids = (meals: Recipe['meals']) => filterRecipes(list, { ...EMPTY_FILTER, meals }, 'me').map((r) => r.id)
+    expect(ids([])).toEqual(['a', 'b', 'c'])
+    expect(ids(['dinner'])).toEqual(['b'])
+    expect(ids(['breakfast', 'dinner'])).toEqual(['a', 'b'])
+    expect(ids(['snack'])).toEqual([])
+  })
+  it('ranks by what is at home', () => {
+    expect(rankByPantry([soup, cake], ['mrkev', 'egg']).map((m) => [m.recipe.id, m.have, m.needed]))
+      .toEqual([['cake', 1, 1], ['soup', 1, 2]])
+  })
+})
+
+describe('planner', () => {
+  let seed = 1
+  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+  const sized = (id: string, kcal: number, meals: Recipe['meals']) =>
+    recipe({ id, meals, ingredients: [ing({ amount: kcal })] })
+  const recipes = [
+    sized('oats', 350, ['breakfast']), sized('eggs', 420, ['breakfast']), sized('rice', 600, ['lunch', 'dinner']),
+    sized('stew', 550, ['lunch', 'dinner']), sized('fish', 480, ['dinner']), sized('nuts', 180, ['snack']),
+  ]
+  it.each([1500, 2000, 2800])('lands within 10 percent of %i kcal every day', (target) => {
+    const plan = generatePlan(recipes, {
+      from: '2026-12-28', days: 7, target, meals: ['breakfast', 'lunch', 'dinner', 'snack'], random,
+    })
+    expect(plan).toHaveLength(28)
+    for (let d = 0; d < 7; d++) {
+      const total = plan.filter((e) => e.date === addDays('2026-12-28', d))
+        .reduce((s, e) => s + e.servings * recipes.find((r) => r.id === e.recipeId)!.ingredients[0]!.amount!, 0)
+      expect(Math.abs(total - target) / target).toBeLessThan(0.1)
+    }
+  })
+  it('skips recipes with incomplete calories', () => {
+    const bad = recipe({ ingredients: [ing(), ing({ food: null })] })
+    expect(generatePlan([bad], { from: '2026-12-01', days: 1, target: 2000, meals: ['lunch'] })).toEqual([])
+  })
+  it('crosses year boundaries', () => expect(addDays('2026-12-31', 1)).toBe('2027-01-01'))
+})

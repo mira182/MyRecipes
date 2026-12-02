@@ -1,0 +1,50 @@
+/*
+ * Every colour in the app is defined here, so this is the only stylesheet to edit for a new look.
+ * Each theme needs the same variables. (The install-screen colours are in vite.config.ts.)
+ *
+ * These are Mealie's default colours: primary #E58325, accent #007A99, secondary #973542 and
+ * error #EF5350, on a white or #1E1E1E background. The greys and notice colours are chosen to match.
+ */
+:root {
+  color-scheme: light;
+  --color-bar: #e58325;
+  --color-on-bar: #ffffff;
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-2: #eeeeee;
+  --color-border: #d6d6d6;
+  --color-text: #212121;
+  --color-muted: #616161;
+  --color-primary: #e58325;
+  --color-on-primary: #ffffff;
+  --color-link: #007a99;
+  --color-calories: #973542;
+  --color-danger: #ef5350;
+  --color-warning-bg: #ffe9d6;
+  --color-warning-text: #663000;
+  --color-shadow: rgb(0 0 0 / 18%);
+  --color-backdrop: rgb(0 0 0 / 50%);
+  --radius: 8px;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bar: #e58325;
+  --color-on-bar: #ffffff;
+  --color-bg: #1e1e1e;
+  --color-surface: #272727;
+  --color-surface-2: #383838;
+  --color-border: #4a4a4a;
+  --color-text: #ffffff;
+  --color-muted: #bdbdbd;
+  --color-primary: #e58325;
+  --color-on-primary: #ffffff;
+  /* Mealie's teal and dark red are too hard to read as text on a dark background. */
+  --color-link: #e58325;
+  --color-calories: #e58325;
+  --color-danger: #ef5350;
+  --color-warning-bg: #4a2c12;
+  --color-warning-text: #ffd9b5;
+  --color-shadow: rgb(0 0 0 / 50%);
+  --color-backdrop: rgb(0 0 0 / 65%);
+}

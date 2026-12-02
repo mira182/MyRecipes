@@ -1,0 +1,252 @@
+import { useMemo, useState, type FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, useNavigate, useParams } from 'react-router'
+import {
+  amountInBasis, CATEGORIES, convertText, MEALS, normalize, parseIngredient, recipeNutrition, UNITS,
+  type Category, type Food, type Ingredient, type Recipe, type RecipeInput, type Unit,
+} from '@myrecipes/shared'
+import { api, queryClient, recipeImageUrl, useAction, useFoods, useHousehold, useRecipes, useUser } from '../api.ts'
+import { FoodDialog, FoodPicker } from '../FoodDialog.tsx'
+import { ImagePicker, type ImageChange } from '../RecipeImage.tsx'
+import { ChipInput, ErrorText, Field, NumberInput, Pending, Toggles, useFormat } from '../ui.tsx'
+import { NutritionSummary } from './RecipePage.tsx'
+
+type Row = Omit<Ingredient, 'food'> & { key: number }
+let nextKey = 1
+const blankRow = (): Row => ({ key: nextKey++, name: '', amount: null, unit: 'g', note: '', foodId: null, ignoreCalories: false })
+
+export function RecipeFormPage() {
+  const { id } = useParams()
+  const { t } = useTranslation()
+  const user = useUser()
+  const recipes = useRecipes()
+  const foods = useFoods()
+  const household = useHousehold()
+  // Wait for everything. Otherwise the form could save without links or sharing that just hadn't loaded.
+  if (!recipes.data) return <Pending query={recipes} />
+  if (!foods.data) return <Pending query={foods} />
+  if (household.data === undefined) return <Pending query={household} />
+  const recipe = recipes.data.find((r) => r.id === id && r.ownerId === user.id)
+  if (id && !recipe) return <div className="stack"><p>{t('errors.notFound')}</p><Link to="/recipes">{t('recipe.back')}</Link></div>
+  return <RecipeForm recipe={recipe} foods={foods.data} canShare={household.data !== null} allRecipes={recipes.data} />
+}
+
+function RecipeForm({ recipe, foods, canShare, allRecipes }: {
+  recipe?: Recipe; foods: Food[]; canShare: boolean; allRecipes: Recipe[]
+}) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const action = useAction()
+  const [form, setForm] = useState({
+    title: recipe?.title ?? '', category: recipe?.category ?? ('chicken' as Category),
+    meals: recipe?.meals ?? ['lunch' as const, 'dinner' as const], tags: recipe?.tags ?? [],
+    servings: (recipe?.servings ?? 4) as number | null, minutes: recipe?.minutes ?? null,
+    sourceUrl: recipe?.sourceUrl ?? '', shared: recipe?.shared ?? false,
+  })
+  const set = (change: Partial<typeof form>) => setForm((f) => ({ ...f, ...change }))
+  const [steps, setSteps] = useState(recipe?.steps.join('\n') ?? '')
+  const [rows, setRows] = useState<Row[]>(() =>
+    recipe ? recipe.ingredients.map(({ food: _, ...i }) => ({ ...i, key: nextKey++ })) : [blankRow()])
+  const [photo, setPhoto] = useState<ImageChange>(undefined)
+  // Set after the first save. If the photo upload then fails, trying again won't create a second recipe.
+  const [savedId, setSavedId] = useState(recipe?.id)
+  const [photoFailed, setPhotoFailed] = useState(false)
+  const [pasted, setPasted] = useState('')
+  const [converted, setConverted] = useState(0)
+  const [picking, setPicking] = useState<Row | null>(null)
+  const [editing, setEditing] = useState<Food | null>(null)
+
+  const foodById = useMemo(() => new Map(foods.map((f) => [f.id, f])), [foods])
+  const tags = useMemo(() => [...new Set(allRecipes.flatMap((r) => r.tags))].sort(), [allRecipes])
+  const filled = rows.filter((r) => r.name.trim())
+  const nutrition = recipeNutrition(filled.map((r) => ({ ...r, food: foodById.get(r.foodId ?? '') ?? null })))
+  const update = (key: number, change: Partial<Row>) =>
+    setRows((current) => current.map((r) => (r.key === key ? { ...r, ...change } : r)))
+
+  function addPasted() {
+    // Lines ending in a colon are headings, such as "For the sauce:".
+    const parsed = pasted.split('\n').filter((l) => !l.trim().endsWith(':')).flatMap((l) => parseIngredient(l) ?? [])
+    const added = parsed.map(({ converted: _, ...p }): Row => ({
+      ...p, key: nextKey++, foodId: foods.find((f) => normalize(f.name) === normalize(p.name))?.id ?? null,
+    }))
+    setRows([...filled, ...added])
+    setConverted(parsed.filter((p) => p.converted).length)
+    setPasted('')
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setPhotoFailed(false)
+    const url = form.sourceUrl.trim()
+    if (!form.title.trim()) return action.setError('titleRequired')
+    if (!form.servings) return action.setError('servingsRequired')
+    if (!filled.length) return action.setError('ingredientsRequired')
+    if (url && !/^https?:\/\/\S+$/i.test(url)) return action.setError('urlInvalid')
+    const body: RecipeInput = {
+      ...form, servings: form.servings, sourceUrl: url || null, shared: form.shared && canShare,
+      minutes: form.minutes ? Math.max(1, Math.round(form.minutes)) : null,
+      // Removes numbering such as "1. ", but keeps amounts such as "1.5 l".
+      steps: steps.split('\n').map((s) => s.replace(/^\s*(?:\d+[.)]\s+|[-*•]\s+)/, '').trim()).filter(Boolean),
+      ingredients: filled.map(({ key: _, ...r }) => {
+        const measured = Boolean(r.amount && r.unit)
+        return { ...r, amount: measured ? r.amount : null, unit: measured ? r.unit : null }
+      }),
+    }
+    const saved = await action.run(() =>
+      (savedId ? api<Recipe>('PUT', `/recipes/${savedId}`, body) : api<Recipe>('POST', '/recipes', body)))
+    if (!saved) return
+    setSavedId(saved.id)
+    const show = (next: Recipe) => queryClient.setQueryData<Recipe[]>(['recipes'], (old) =>
+      [...(old ?? []).filter((r) => r.id !== next.id), next])
+    show(saved)
+    const path = `/recipes/${saved.id}/image`
+    if (photo instanceof File) {
+      const result = await action.run(() => api<{ image: string }>('PUT', path, photo))
+      if (!result) return setPhotoFailed(true)
+      show({ ...saved, image: result.image })
+    } else if (photo === null && saved.image) {
+      if (!(await action.run(() => api('DELETE', path)))) return setPhotoFailed(true)
+      show({ ...saved, image: null })
+    }
+    void queryClient.invalidateQueries({ queryKey: ['recipes'] })
+    navigate(`/recipes/${saved.id}`, { replace: true })
+  }
+
+  return (
+    <>
+      <form className="stack" onSubmit={submit} noValidate>
+        <h1>{t(recipe ? 'form.editTitle' : 'form.newTitle')}</h1>
+        <section className="panel stack">
+          <Field label={t('form.title')}>
+            <input value={form.title} maxLength={200} onChange={(e) => set({ title: e.target.value })} />
+          </Field>
+          <ImagePicker current={recipe ? recipeImageUrl(recipe, 'full') : null} change={photo}
+            onChange={setPhoto} onError={action.setError} />
+          <div className="fields">
+            <Field label={t('recipe.category')}>
+              <select value={form.category} onChange={(e) => set({ category: e.target.value as Category })}>
+                {CATEGORIES.map((c) => <option key={c} value={c}>{t(`categories.${c}`)}</option>)}
+              </select>
+            </Field>
+            <Field label={t('recipe.servings')}><NumberInput value={form.servings} onChange={(servings) => set({ servings })} /></Field>
+            <Field label={t('form.minutes')}><NumberInput value={form.minutes} onChange={(minutes) => set({ minutes })} /></Field>
+          </div>
+          <Toggles label={t('form.meals')} options={MEALS} values={form.meals}
+            onChange={(meals) => set({ meals })} text={(m) => t(`meals.${m}`)} />
+          <ChipInput label={t('form.tags')} values={form.tags} suggestions={tags} onChange={(v) => set({ tags: v })} />
+          <Field label={t('form.source')}>
+            <input type="url" inputMode="url" placeholder="https://" value={form.sourceUrl} onChange={(e) => set({ sourceUrl: e.target.value })} />
+          </Field>
+          {canShare && (
+            <label className="check">
+              <input type="checkbox" checked={form.shared} onChange={(e) => set({ shared: e.target.checked })} />
+              {t('form.share')}
+            </label>
+          )}
+        </section>
+
+        <section className="panel stack">
+          <h2>{t('recipe.ingredients')}</h2>
+          <Field label={t('form.paste')}>
+            <textarea value={pasted} placeholder={t('form.pastePlaceholder')} onChange={(e) => setPasted(e.target.value)} />
+          </Field>
+          <div><button type="button" disabled={!pasted.trim()} onClick={addPasted}>{t('form.convert')}</button></div>
+          {converted > 0 && <p className="notice small" role="status">{t('form.converted', { count: converted })} {t('form.convertedHint')}</p>}
+          <ul className="lines">
+            {rows.map((row) => (
+              <IngredientRow key={row.key} row={row} food={foodById.get(row.foodId ?? '') ?? null}
+                onChange={(change) => update(row.key, change)}
+                onRemove={() => setRows(rows.filter((r) => r.key !== row.key))}
+                onPick={() => setPicking(row)} onEditFood={setEditing} />
+            ))}
+          </ul>
+          <div><button type="button" onClick={() => setRows([...rows, blankRow()])}>{t('form.addIngredient')}</button></div>
+        </section>
+
+        <section className="panel stack">
+          <Field label={t('form.steps')}>
+            <textarea rows={8} value={steps} placeholder={t('form.stepsPlaceholder')} onChange={(e) => setSteps(e.target.value)} />
+          </Field>
+          <div>
+            <button type="button" disabled={!steps.trim()} onClick={() => setSteps(convertText(steps))}>{t('form.convertSteps')}</button>
+          </div>
+        </section>
+
+        <section className="panel stack-s">
+          <NutritionSummary nutrition={nutrition} servings={form.servings || 1} shown={form.servings || 1} />
+        </section>
+        <div className="panel savebar stack-s">
+          {photoFailed && <p className="notice small">{t('form.photoFailed')}</p>}
+          <ErrorText code={action.error} />
+          <div className="row">
+            <button className="primary grow" disabled={action.busy}>{t('common.save')}</button>
+            <Link className="button" to={savedId ? `/recipes/${savedId}` : '/recipes'}>{t('common.cancel')}</Link>
+          </div>
+        </div>
+      </form>
+      {picking && (
+        <FoodPicker name={picking.name} onClose={() => setPicking(null)}
+          onPick={(food) => {
+            update(picking.key, { foodId: food.id, ignoreCalories: false, ...(picking.name.trim() ? {} : { name: food.name }) })
+            setPicking(null)
+          }} />
+      )}
+      {editing && <FoodDialog food={editing} onClose={() => setEditing(null)} />}
+    </>
+  )
+}
+
+function IngredientRow({ row, food, onChange, onRemove, onPick, onEditFood }: {
+  row: Row
+  food: Food | null
+  onChange: (change: Partial<Row>) => void
+  onRemove: () => void
+  onPick: () => void
+  onEditFood: (food: Food) => void
+}) {
+  const { t } = useTranslation()
+  const format = useFormat()
+  const quantity = food ? amountInBasis(row, food) : null
+  const problem = !food || quantity !== null ? ''
+    : !row.amount || !row.unit ? 'needsAmount' : row.unit === 'pc' && !food.pieceGrams ? 'needsPiece' : 'needsDensity'
+  return (
+    <li className="stack-s">
+      <div className="edit-row">
+        <div className="wide name">
+          <input aria-label={t('form.ingredientName')} placeholder={t('form.ingredientName')} maxLength={200}
+            value={row.name} onChange={(e) => onChange({ name: e.target.value })} />
+        </div>
+        <NumberInput label={t('form.amount')} value={row.amount} onChange={(amount) => onChange({ amount })} />
+        <select aria-label={t('form.unit')} value={row.unit ?? ''} onChange={(e) => onChange({ unit: (e.target.value || null) as Unit | null })}>
+          {UNITS.map((u) => <option key={u} value={u}>{t(`units.${u}`)}</option>)}
+          <option value="">{t('units.none')}</option>
+        </select>
+        <div className="wide name">
+          <input aria-label={t('form.note')} placeholder={t('form.note')} maxLength={500}
+            value={row.note} onChange={(e) => onChange({ note: e.target.value })} />
+        </div>
+      </div>
+      <div className="row between small">
+        <div className="row grow">
+          {!row.ignoreCalories && (
+            <button type="button" onClick={onPick}>{food ? t('form.changeFood') : t('form.linkFood')}</button>
+          )}
+          {!row.ignoreCalories && food && (
+            <span>{food.name}{quantity !== null && <> · <span className="kcal">{format.kcal((quantity * food.kcal) / 100)}</span></>}</span>
+          )}
+          <label className="check">
+            <input type="checkbox" checked={row.ignoreCalories} onChange={(e) => onChange({ ignoreCalories: e.target.checked })} />
+            {t('form.ignore')}
+          </label>
+        </div>
+        <button type="button" className="danger icon" aria-label={t('common.removeItem', { name: row.name })} onClick={onRemove}>×</button>
+      </div>
+      {!row.ignoreCalories && food && problem && (
+        <div className="notice small row between">
+          {t(`form.${problem}`)}
+          {problem !== 'needsAmount' && <button type="button" onClick={() => onEditFood(food)}>{t('food.edit')}</button>}
+        </div>
+      )}
+    </li>
+  )
+}
