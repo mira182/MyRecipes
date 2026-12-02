@@ -16,7 +16,7 @@
   "meals": { "breakfast": "Snídaně", "lunch": "Oběd", "dinner": "Večeře", "snack": "Svačina" },
   "auth": {
     "login": "Přihlásit se", "register": "Vytvořit účet", "name": "Jméno", "email": "E-mail", "password": "Heslo",
-    "passwordHint": "Použijte alespoň 10 znaků.", "inviteRequired": "Kód pozvánky", "inviteOptional": "Kód pozvánky (nepovinný)",
+    "passwordHint_one": "Použijte alespoň {{count}} znak.", "passwordHint_few": "Použijte alespoň {{count}} znaky.", "passwordHint_many": "Použijte alespoň {{count}} znaku.", "passwordHint_other": "Použijte alespoň {{count}} znaků.", "inviteRequired": "Kód pozvánky", "inviteOptional": "Kód pozvánky (nepovinný)",
     "haveAccount": "Už mám účet", "noAccount": "Vytvořit nový účet"
   },
   "recipes": {
@@ -132,7 +132,7 @@
     "forbidden": "Tento požadavek není povolený.", "signedOut": "Přihlaste se prosím znovu.",
     "tooMany": "Příliš mnoho pokusů. Počkejte minutu a zkuste to znovu.", "badLogin": "Nesprávný e-mail nebo heslo.",
     "badPassword": "Současné heslo není správné.", "emailTaken": "Účet s tímto e-mailem už existuje.",
-    "emailInvalid": "Zadejte platný e-mail.", "nameRequired": "Zadejte název nebo jméno.", "passwordShort": "Heslo musí mít alespoň 10 znaků.",
+    "emailInvalid": "Zadejte platný e-mail.", "nameRequired": "Zadejte název nebo jméno.", "passwordShort": "Heslo je příliš krátké.",
     "inviteRequired": "K vytvoření účtu potřebujete kód pozvánky.", "badInvite": "Kód pozvánky je nesprávný, už neplatí nebo byl použit.",
     "alreadyInHousehold": "Už jste v nějaké domácnosti.", "noHousehold": "Chcete-li sdílet recepty, nejdříve vytvořte domácnost nebo se k nějaké připojte.",
     "ownerOnly": "Tohle může udělat jen správce domácnosti.", "foodInUse": "Tuto potravinu používá některý recept, proto ji nelze smazat.",

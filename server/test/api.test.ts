@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import pg from 'pg'
 import sharp from 'sharp'
-import type { FoodInput, RecipeInput } from '@myrecipes/shared'
+import { MIN_PASSWORD_LENGTH, type FoodInput, type RecipeInput } from '@myrecipes/shared'
 import { buildApp } from '../src/app.ts'
 import { migrate, pool } from '../src/db.ts'
 import { MAX_IMAGE_BYTES } from '../src/images.ts'
@@ -226,6 +226,17 @@ describe('API', () => {
     // The last person to leave keeps the list.
     await ben.call('POST', '/api/household/leave')
     expect((await ben.call('GET', '/api/shopping')).body).toHaveLength(2)
+  })
+
+  it('accepts passwords from MIN_PASSWORD_LENGTH characters', async () => {
+    const short = 'x'.repeat(MIN_PASSWORD_LENGTH - 1)
+    const ok = 'y'.repeat(MIN_PASSWORD_LENGTH)
+    const tooShort = await client().call('POST', '/api/auth/register', { name: 'S', email: 's@example.com', password: short })
+    expect(tooShort).toMatchObject({ status: 400, body: { error: 'invalid' } })
+    const user = await register('min', (await anna.call('POST', '/api/household', { name: 'Min' })).status === 200
+      ? (await anna.call('POST', '/api/household/invites')).body.code : '')
+    expect((await user.call('POST', '/api/me/password', { current: 'correct horse', next: short })).status).toBe(400)
+    expect((await user.call('POST', '/api/me/password', { current: 'correct horse', next: ok })).status).toBe(200)
   })
 
   it('signs out other devices when the password changes', async () => {

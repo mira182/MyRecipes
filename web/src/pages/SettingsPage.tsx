@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Household } from '@myrecipes/shared'
+import { MIN_PASSWORD_LENGTH, type Household } from '@myrecipes/shared'
 import { api, clearOfflineData, queryClient, useAction, useHousehold, useUser } from '../api.ts'
 import { getTheme, LANGUAGES, setLanguage, setTheme, THEMES, type Language, type Theme } from '../settings.ts'
 import { ConfirmButton, ErrorText, Field, NumberInput, Pending } from '../ui.tsx'
@@ -97,7 +97,7 @@ function Password() {
   async function submit(e: FormEvent) {
     e.preventDefault()
     setSaved(false)
-    if (form.next.length < 10) return action.setError('passwordShort')
+    if (form.next.length < MIN_PASSWORD_LENGTH) return action.setError('passwordShort')
     if (await action.run(() => api('POST', '/me/password', form))) {
       setForm({ current: '', next: '' })
       setSaved(true)
@@ -114,7 +114,7 @@ function Password() {
           <input type="password" autoComplete="new-password" value={form.next} onChange={(e) => setForm({ ...form, next: e.target.value })} />
         </Field>
       </div>
-      <p className="small muted">{t('auth.passwordHint')} {t('settings.passwordHint')}</p>
+      <p className="small muted">{t('auth.passwordHint', { count: MIN_PASSWORD_LENGTH })} {t('settings.passwordHint')}</p>
       <ErrorText code={action.error} />
       {saved && <p role="status">{t('common.saved')}</p>}
       <div><button disabled={action.busy || !form.current || !form.next}>{t('settings.password')}</button></div>

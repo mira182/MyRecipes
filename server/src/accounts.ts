@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply } from 'fastify'
-import type { RegistrationMode, User } from '@myrecipes/shared'
+import { MIN_PASSWORD_LENGTH, type RegistrationMode, type User } from '@myrecipes/shared'
 import { z } from 'zod'
 import { pool, transaction, type Db } from './db.ts'
 import { addMember, getHousehold, householdId, joinWithCode, leaveHousehold } from './households.ts'
@@ -14,7 +14,7 @@ const cookieOptions = {
 }
 
 const email = z.string().trim().toLowerCase().pipe(z.email().max(200))
-const password = z.string().min(10).max(200)
+const password = z.string().min(MIN_PASSWORD_LENGTH).max(200)
 const name = z.string().trim().min(1).max(80)
 const credentials = z.object({ email, password: z.string().min(1).max(200) })
 const newAccount = z.object({ email, password, name, inviteCode: z.string().trim().max(50).default('') })

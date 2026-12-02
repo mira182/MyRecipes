@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import type { User } from '@myrecipes/shared'
+import { MIN_PASSWORD_LENGTH, type User } from '@myrecipes/shared'
 import { api, clearOfflineData, queryClient, useAction } from '../api.ts'
 import { LanguageSelect } from './SettingsPage.tsx'
 import { ErrorText, Field } from '../ui.tsx'
@@ -22,7 +22,7 @@ export function LoginPage() {
     e.preventDefault()
     if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) return action.setError('emailInvalid')
     if (registering && !form.name.trim()) return action.setError('nameRequired')
-    if (registering && form.password.length < 10) return action.setError('passwordShort')
+    if (registering && form.password.length < MIN_PASSWORD_LENGTH) return action.setError('passwordShort')
     const user = await action.run(async () => {
       await clearOfflineData()
       return registering
@@ -45,7 +45,7 @@ export function LoginPage() {
         <Field label={t('auth.password')}>
           <input type="password" autoComplete={registering ? 'new-password' : 'current-password'} {...input('password')} />
         </Field>
-        {registering && <p className="small muted">{t('auth.passwordHint')}</p>}
+        {registering && <p className="small muted">{t('auth.passwordHint', { count: MIN_PASSWORD_LENGTH })}</p>}
         {registering && (
           <Field label={t(config.data?.inviteRequired ? 'auth.inviteRequired' : 'auth.inviteOptional')}>
             <input autoComplete="off" {...input('inviteCode')} />

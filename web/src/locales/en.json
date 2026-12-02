@@ -16,7 +16,7 @@
   "meals": { "breakfast": "Breakfast", "lunch": "Lunch", "dinner": "Dinner", "snack": "Snack" },
   "auth": {
     "login": "Sign in", "register": "Create account", "name": "Name", "email": "Email", "password": "Password",
-    "passwordHint": "Use at least 10 characters.", "inviteRequired": "Invite code", "inviteOptional": "Invite code (optional)",
+    "passwordHint_one": "Use at least {{count}} character.", "passwordHint_other": "Use at least {{count}} characters.", "inviteRequired": "Invite code", "inviteOptional": "Invite code (optional)",
     "haveAccount": "I already have an account", "noAccount": "Create a new account"
   },
   "recipes": {
@@ -129,7 +129,7 @@
     "forbidden": "This request isn't allowed.", "signedOut": "Please sign in again.",
     "tooMany": "Too many attempts. Wait a minute and try again.", "badLogin": "Wrong email or password.",
     "badPassword": "Your current password is wrong.", "emailTaken": "An account with this email already exists.",
-    "emailInvalid": "Enter a valid email address.", "nameRequired": "Enter a name.", "passwordShort": "The password must have at least 10 characters.",
+    "emailInvalid": "Enter a valid email address.", "nameRequired": "Enter a name.", "passwordShort": "The password is too short.",
     "inviteRequired": "You need an invite code to create an account.", "badInvite": "The invite code is wrong, expired or already used.",
     "alreadyInHousehold": "You're already in a household.", "noHousehold": "To share recipes, join or create a household first.",
     "ownerOnly": "Only the household owner can do this.", "foodInUse": "A recipe uses this food, so it can't be deleted.",

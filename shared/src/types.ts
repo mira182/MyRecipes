@@ -84,4 +84,7 @@ export interface Household {
   name: string
   members: { id: string; name: string; role: 'owner' | 'member' }[]
 }
+/** Shortest password the server accepts. The forms and their hints use the same value. */
+export const MIN_PASSWORD_LENGTH = 5
+
 export type RegistrationMode = 'open' | 'invite'
