@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addDays, convertText, displayAmount, EMPTY_FILTER, filterRecipes, generatePlan, isValidBarcode, parseIngredient, parseNumber,
+  addDays, categoryFromOpenFoodFacts, categoryFromUsda, convertText, displayAmount, EMPTY_FILTER, filterRecipes,
+  generatePlan, guessFoodCategory, isValidBarcode, parseIngredient, parseNumber,
   rankByPantry, recipeNutrition, sameWord, scaleAmount, scaleText, type Food, type Ingredient, type Recipe,
 } from '../src/index.ts'
 
@@ -129,6 +130,29 @@ describe('scaling and calories', () => {
   })
   it('does not present partial macros as a total', () => {
     expect(recipeNutrition([ing(), ing({ food: food({ fat: null }) })])).toMatchObject({ protein: 20, fat: null })
+  })
+})
+
+describe('food categories', () => {
+  it.each([
+    ['Chicken breast', 'meat'], ['Kuřecí prsa', 'meat'], ['Mleté hovězí maso', 'meat'], ['Tvaroh odtučněný (Billa)', 'dairy'],
+    ['Eidam 30%', 'dairy'], ['Vejce', 'eggs'], ['Hladká mouka', 'grains'], ['Ovesné vločky', 'grains'], ['Rýže', 'grains'],
+    ['Losos', 'fish'], ['Červená čočka', 'legumes'], ['Mandle', 'nuts'], ['Peanut butter', 'nuts'], ['Olive oil', 'fats'],
+    ['Cukr krupice', 'sweets'], ['Med', 'sweets'], ['Mletá paprika', 'spices'], ['Garlic powder', 'spices'], ['Sůl', 'spices'],
+    ['Kuřecí vývar', 'sauces'], ['Kečup', 'sauces'], ['Rajčata', 'vegetables'], ['Červená řepa', 'vegetables'],
+    ['Cibule', 'vegetables'], ['Bell pepper', 'vegetables'], ['Jablka', 'fruit'], ['Banán', 'fruit'], ['Pomerančový džus', 'drinks'],
+    ['Voda', 'drinks'], ['Xylitol', 'other'],
+  ])('%s is %s', (name, category) => expect(guessFoodCategory(name)).toBe(category))
+
+  it('uses the food databases\' own categories', () => {
+    expect(categoryFromUsda('Poultry Products', 'Chicken, breast, raw')).toBe('meat')
+    expect(categoryFromUsda('Dairy and Egg Products', 'Egg, whole, raw')).toBe('eggs')
+    expect(categoryFromUsda('Dairy and Egg Products', 'Cheese, cheddar')).toBe('dairy')
+    expect(categoryFromUsda('Spices and Herbs', 'Spices, cinnamon')).toBe('spices')
+    expect(categoryFromUsda(undefined, 'Apples, raw')).toBe('fruit')
+    expect(categoryFromOpenFoodFacts(['en:dairies', 'en:fermented-milk-products', 'en:quark'], 'Tvaroh')).toBe('dairy')
+    expect(categoryFromOpenFoodFacts(['en:plant-based-foods', 'en:vegetable-oils'], 'Olivový olej')).toBe('fats')
+    expect(categoryFromOpenFoodFacts(undefined, 'Kuřecí prsa')).toBe('meat')
   })
 })
 

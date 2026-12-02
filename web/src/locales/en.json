@@ -88,12 +88,21 @@
     "scanNeedsHttps": "Scanning needs the camera, which only works over HTTPS. You can still type the number.",
     "barcodeNotFound": "Open Food Facts has no product with barcode {{code}}. You can enter the values from the packaging.",
     "enterFromPackaging": "Enter values from the packaging",
-    "sources": { "manual": "Entered by hand", "usda": "USDA", "off": "Open Food Facts" }
+    "sources": { "manual": "Entered by hand", "usda": "USDA", "off": "Open Food Facts" },
+    "category": "Category"
   },
   "foods": {
     "title": "My foods", "add": "Add food",
     "intro": "Your saved foods and their calories. If you change one, every recipe that uses it is updated.",
-    "deleteQuestion": "Delete “{{name}}”?"
+    "deleteQuestion": "Delete “{{name}}”?",
+    "categories": "Food categories", "all": "All foods",
+    "count_one": "{{count}} food", "count_other": "{{count}} foods"
+  },
+  "foodCategories": {
+    "vegetables": "Vegetables", "fruit": "Fruit", "meat": "Meat", "fish": "Fish and seafood", "dairy": "Dairy",
+    "eggs": "Eggs", "grains": "Grains, bread and pasta", "legumes": "Legumes", "nuts": "Nuts and seeds",
+    "fats": "Oils and fats", "sweets": "Sweets and sugar", "spices": "Spices and herbs", "sauces": "Sauces and condiments",
+    "drinks": "Drinks", "other": "Other"
   },
   "plan": {
     "title": "Meal plan", "previous": "Previous week", "next": "Next week", "today": "today", "target": "Calories per day (kcal)",

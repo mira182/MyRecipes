@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { CATEGORIES, FOOD_SOURCES, MEALS, UNITS } from '@myrecipes/shared'
+import { CATEGORIES, FOOD_CATEGORIES, FOOD_SOURCES, MEALS, UNITS } from '@myrecipes/shared'
 import cs from '../src/locales/cs.json'
 import en from '../src/locales/en.json'
 
@@ -46,6 +46,7 @@ describe('translations', () => {
     const lists = [
       ...CATEGORIES.map((c) => `categories.${c}`), ...MEALS.map((m) => `meals.${m}`),
       ...UNITS.map((u) => `units.${u}`), ...FOOD_SOURCES.map((s) => `food.sources.${s}`),
+      ...FOOD_CATEGORIES.map((c) => `foodCategories.${c}`),
     ]
     expect(used.length).toBeGreaterThan(80)
     expect([...used, ...errors, ...lists].filter((k) => !keys.has(k))).toEqual([])

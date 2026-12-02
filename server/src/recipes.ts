@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify'
-import { CATEGORIES, FOOD_SOURCES, MEALS, UNITS, normalize, type Recipe, type RecipeInput } from '@myrecipes/shared'
+import { CATEGORIES, FOOD_CATEGORIES, FOOD_SOURCES, MEALS, UNITS, normalize, type Recipe, type RecipeInput } from '@myrecipes/shared'
 import { z } from 'zod'
 import { pool, transaction, type Db } from './db.ts'
 import { searchFoods } from './foodSearch.ts'
@@ -15,6 +15,7 @@ const foodInput = z.object({
   protein: macro, carbs: macro, fat: macro,
   density: positive(25).nullable(), pieceGrams: positive(50000).nullable(),
   source: z.enum(FOOD_SOURCES), sourceId: z.string().max(100).nullable(),
+  category: z.enum(FOOD_CATEGORIES).nullable().default(null),
 })
 
 const ingredientInput = z.object({
@@ -35,7 +36,7 @@ const recipeInput = z.object({
 
 const FOOD = (f: string) => `'id', ${f}.id, 'name', ${f}.name, 'basis', ${f}.basis, 'kcal', ${f}.kcal,
   'protein', ${f}.protein, 'carbs', ${f}.carbs, 'fat', ${f}.fat, 'density', ${f}.density,
-  'pieceGrams', ${f}.piece_grams, 'source', ${f}.source, 'sourceId', ${f}.source_id`
+  'pieceGrams', ${f}.piece_grams, 'source', ${f}.source, 'sourceId', ${f}.source_id, 'category', ${f}.category`
 
 /** SQL for the recipes user $1 can see: their own, plus those shared with their current household. */
 export const VISIBLE = `(r.owner_id = $1 or r.household_id =
@@ -103,10 +104,10 @@ export function recipeRoutes(app: FastifyInstance) {
     return { ok: true }
   })
 
-  const COLUMNS = ['name', 'basis', 'kcal', 'protein', 'carbs', 'fat', 'density', 'piece_grams', 'source', 'source_id']
+  const COLUMNS = ['name', 'basis', 'kcal', 'protein', 'carbs', 'fat', 'density', 'piece_grams', 'source', 'source_id', 'category']
   const foodValues = (body: unknown) => {
     const f = parse(foodInput, body)
-    return [f.name, f.basis, f.kcal, f.protein, f.carbs, f.fat, f.density, f.pieceGrams, f.source, f.sourceId]
+    return [f.name, f.basis, f.kcal, f.protein, f.carbs, f.fat, f.density, f.pieceGrams, f.source, f.sourceId, f.category]
   }
   app.get('/api/foods', async (req) => {
     const { rows } = await pool.query(

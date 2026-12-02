@@ -47,7 +47,7 @@ async function register(name: string, inviteCode = '') {
 }
 const food = (over: Partial<FoodInput> = {}): FoodInput => ({
   name: 'Rice', basis: 'g', kcal: 350, protein: 7, carbs: 78, fat: 1, density: null, pieceGrams: null,
-  source: 'manual', sourceId: null, ...over,
+  source: 'manual', sourceId: null, category: null, ...over,
 })
 const recipe = (over: Partial<RecipeInput> = {}): RecipeInput => ({
   title: 'Rýže', category: 'vegetarian', meals: ['lunch'], tags: ['Rychlé', 'rychle'], servings: 2, minutes: 20,
@@ -112,6 +112,16 @@ describe('API', () => {
     expect(saved.body).toMatchObject({ shared: false, ownerName: 'anna', ingredients: [{ food: { kcal: 350 } }] })
     expect(saved.body.tags).toHaveLength(1)
     expect((await anna.call('DELETE', `/api/foods/${foodId}`)).body).toEqual({ error: 'foodInUse' })
+  })
+
+  it('stores food categories', async () => {
+    const saved = await anna.call('POST', '/api/foods', food({ name: 'Eidam', category: 'dairy' }))
+    expect(saved.body.category).toBe('dairy')
+    expect((await anna.call('PUT', `/api/foods/${saved.body.id}`, food({ name: 'Eidam', category: 'meat' }))).body.category).toBe('meat')
+    expect((await anna.call('POST', '/api/foods', food({ category: 'snacks' as never }))).status).toBe(400)
+    // Older app versions don't send a category at all.
+    const { category: _, ...withoutCategory } = food({ name: 'Old app food' })
+    expect((await anna.call('POST', '/api/foods', withoutCategory)).body.category).toBeNull()
   })
 
   it('rejects invalid recipes, unsafe links and other people\'s foods', async () => {

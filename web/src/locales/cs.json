@@ -93,12 +93,22 @@
     "scanNeedsHttps": "Skenování potřebuje kameru, která funguje jen přes HTTPS. Číslo můžete opsat ručně.",
     "barcodeNotFound": "Open Food Facts nemá výrobek s čárovým kódem {{code}}. Hodnoty můžete zadat z obalu.",
     "enterFromPackaging": "Zadat hodnoty z obalu",
-    "sources": { "manual": "Zadáno ručně", "usda": "USDA", "off": "Open Food Facts" }
+    "sources": { "manual": "Zadáno ručně", "usda": "USDA", "off": "Open Food Facts" },
+    "category": "Kategorie"
   },
   "foods": {
     "title": "Moje potraviny", "add": "Přidat potravinu",
     "intro": "Vaše uložené potraviny a jejich kalorie. Když některou změníte, přepočítají se všechny recepty, které ji používají.",
-    "deleteQuestion": "Smazat „{{name}}“?"
+    "deleteQuestion": "Smazat „{{name}}“?",
+    "categories": "Kategorie potravin", "all": "Všechny potraviny",
+    "count_one": "{{count}} potravina", "count_few": "{{count}} potraviny", "count_many": "{{count}} potraviny",
+    "count_other": "{{count}} potravin"
+  },
+  "foodCategories": {
+    "vegetables": "Zelenina", "fruit": "Ovoce", "meat": "Maso", "fish": "Ryby a mořské plody", "dairy": "Mléčné výrobky",
+    "eggs": "Vejce", "grains": "Obiloviny, pečivo a těstoviny", "legumes": "Luštěniny", "nuts": "Ořechy a semínka",
+    "fats": "Oleje a tuky", "sweets": "Sladkosti a cukr", "spices": "Koření a bylinky", "sauces": "Omáčky a dochucovadla",
+    "drinks": "Nápoje", "other": "Ostatní"
   },
   "plan": {
     "title": "Jídelníček", "previous": "Předchozí týden", "next": "Další týden", "today": "dnes", "target": "Kalorie na den (kcal)",

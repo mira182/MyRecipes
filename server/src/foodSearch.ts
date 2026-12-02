@@ -1,4 +1,4 @@
-import { densityFor, type FoodInput } from '@myrecipes/shared'
+import { categoryFromOpenFoodFacts, categoryFromUsda, densityFor, type FoodInput } from '@myrecipes/shared'
 import { HttpError } from './http.ts'
 
 /**
@@ -34,6 +34,7 @@ export function fromUsda(item: any): FoodInput | null {
     name: String(item.description).slice(0, 200), basis: 'g', kcal,
     protein: num(value(1003), 100), carbs: num(value(1005), 100), fat: num(value(1004), 100),
     density: densityFor(String(item.description)), pieceGrams: null, source: 'usda', sourceId: String(item.fdcId),
+    category: categoryFromUsda(item.foodCategory, String(item.description)),
   }
 }
 
@@ -50,6 +51,7 @@ export function fromOpenFoodFacts(item: any): FoodInput | null {
     basis: ['ml', 'cl', 'dl', 'l'].includes(String(item.product_quantity_unit).toLowerCase()) ? 'ml' : 'g',
     kcal, protein: num(n.proteins_100g, 100), carbs: num(n.carbohydrates_100g, 100), fat: num(n.fat_100g, 100),
     density: densityFor(String(title)), pieceGrams: null, source: 'off', sourceId: String(item.code),
+    category: categoryFromOpenFoodFacts(item.categories_tags, String(title)),
   }
 }
 
@@ -70,7 +72,7 @@ const openFoodFacts: Provider = async (query) => {
   if (recent.length >= 10) throw new HttpError(429, 'searchBusy')
   recent.push(now)
   const headers = { 'User-Agent': 'MyRecipes/0.1 (self-hosted recipe app)' }
-  const fields = 'code,product_name,product_name_cs,brands,nutriments,product_quantity_unit'
+  const fields = 'code,product_name,product_name_cs,brands,nutriments,product_quantity_unit,categories_tags'
   if (/^\d{8,14}$/.test(query)) {
     const url = new URL(`https://world.openfoodfacts.org/api/v2/product/${query}`)
     url.search = new URLSearchParams({ fields }).toString()

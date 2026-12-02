@@ -1,3 +1,5 @@
+import type { FoodCategory } from './foodCategories.ts'
+
 export const UNITS = ['g', 'ml', 'pc'] as const
 /** Only metric base units (and pieces) are ever stored. kg and l are display formats. */
 export type Unit = (typeof UNITS)[number]
@@ -28,6 +30,8 @@ export interface FoodInput {
   pieceGrams: number | null
   source: FoodSource
   sourceId: string | null
+  /** Null until chosen. The app then uses guessFoodCategory(name). */
+  category: FoodCategory | null
 }
 export interface Food extends FoodInput { id: string }
 

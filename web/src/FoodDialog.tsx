@@ -1,14 +1,21 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { densityFor, isValidBarcode, nameMatches, normalize, type Food, type FoodInput } from '@myrecipes/shared'
+import {
+  densityFor, FOOD_CATEGORIES, FOOD_CATEGORY_ICONS, guessFoodCategory, isValidBarcode, nameMatches, normalize,
+  type Food, type FoodCategory, type FoodInput,
+} from '@myrecipes/shared'
 import { api, useAction, useFoods } from './api.ts'
 import { BarcodeScanner, canScan } from './BarcodeScanner.tsx'
 import { Dialog, ErrorText, Field, NumberInput, useFormat } from './ui.tsx'
 
 export const blankFood = (name = ''): FoodInput => ({
   name, basis: 'g', kcal: 0, protein: null, carbs: null, fat: null,
-  density: densityFor(name), pieceGrams: null, source: 'manual', sourceId: null,
+  density: densityFor(name), pieceGrams: null, source: 'manual', sourceId: null, category: null,
 })
+
+/** The category a food is shown under: the one chosen, or a guess from its name. */
+export const categoryOf = (food: Pick<FoodInput, 'name' | 'category'>): FoodCategory =>
+  food.category ?? guessFoodCategory(food.name)
 
 type Draft = Omit<FoodInput, 'kcal'> & { kcal: number | null }
 
@@ -29,7 +36,7 @@ export function FoodForm({ food, id, onSaved }: { food: FoodInput; id?: string; 
     if (draft.kcal === null || draft.kcal > 1000) return action.setError('kcalRequired')
     if ([draft.protein, draft.carbs, draft.fat].some((m) => m !== null && m > 100)) return action.setError('macroRange')
     // The server doesn't accept zero for density or piece weight. Zero means unknown.
-    const body = { ...draft, density: draft.density || null, pieceGrams: draft.pieceGrams || null }
+    const body = { ...draft, density: draft.density || null, pieceGrams: draft.pieceGrams || null, category: categoryOf(draft) }
     const saved = await action.run(
       () => (id ? api<Food>('PUT', `/foods/${id}`, body) : api<Food>('POST', '/foods', body)), 'foods', 'recipes')
     if (saved) onSaved(saved)
@@ -39,6 +46,12 @@ export function FoodForm({ food, id, onSaved }: { food: FoodInput; id?: string; 
     <form className="stack" onSubmit={submit} noValidate>
       <Field label={t('food.name')}>
         <input value={draft.name} maxLength={200} onChange={(e) => set({ name: e.target.value })} />
+      </Field>
+      {/* Until one is chosen, this follows a guess from the name. */}
+      <Field label={t('food.category')}>
+        <select value={categoryOf(draft)} onChange={(e) => set({ category: e.target.value as FoodCategory })}>
+          {FOOD_CATEGORIES.map((c) => <option key={c} value={c}>{FOOD_CATEGORY_ICONS[c]} {t(`foodCategories.${c}`)}</option>)}
+        </select>
       </Field>
       <div className="fields">
         <Field label={t('food.basis')}>
