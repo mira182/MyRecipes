@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addDays, convertText, displayAmount, EMPTY_FILTER, filterRecipes, generatePlan, parseIngredient, parseNumber,
+  addDays, convertText, displayAmount, EMPTY_FILTER, filterRecipes, generatePlan, isValidBarcode, parseIngredient, parseNumber,
   rankByPantry, recipeNutrition, sameWord, scaleAmount, scaleText, type Food, type Ingredient, type Recipe,
 } from '../src/index.ts'
 
@@ -130,6 +130,17 @@ describe('scaling and calories', () => {
   it('does not present partial macros as a total', () => {
     expect(recipeNutrition([ing(), ing({ food: food({ fat: null }) })])).toMatchObject({ protein: 20, fat: null })
   })
+})
+
+describe('barcodes', () => {
+  it.each([
+    ['8594003963391', true], // EAN-13 from Open Food Facts (tvaroh)
+    ['85936126', true], // EAN-8
+    ['036000291452', true], // UPC-A
+    ['8594003963392', false], // Wrong check digit
+    ['859400396339', false], // A digit missing
+    ['1234567', false], ['12345678901234567', false], ['85940039633a1', false], ['', false],
+  ])('%s', (code, valid) => expect(isValidBarcode(code)).toBe(valid))
 })
 
 describe('scaling amounts in notes and steps', () => {

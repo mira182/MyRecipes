@@ -99,6 +99,13 @@ export function RecipesPage() {
       ) : (
         <>
           <p className="muted small" role="status">{t('recipes.count', { count: results.length })}</p>
+          {/* The search and filters are kept while the app is open, so say when they hide recipes. */}
+          {results.length < all.length && (
+            <div className="notice row between">
+              <span>{t('recipes.hidden', { count: all.length - results.length })}</span>
+              <button onClick={() => { setFilter(EMPTY_FILTER); setPantry([]) }}>{t('search.clear')}</button>
+            </div>
+          )}
           <ul className="cards">
             {results.map(({ recipe, have, needed }) => (
               <li key={recipe.id}>

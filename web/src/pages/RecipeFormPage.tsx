@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
-  amountInBasis, CATEGORIES, convertText, isCalorieFree, MEALS, nameMatches, normalize, parseIngredient, recipeNutrition, UNITS,
+  amountInBasis, CATEGORIES, convertText, isCalorieFree, MEALS, nameMatches, normalize, parseIngredient, recipeNutrition,
   type Category, type Food, type Ingredient, type Recipe, type RecipeInput, type Unit,
 } from '@myrecipes/shared'
 import { api, queryClient, recipeImageUrl, useAction, useFoods, useHousehold, useRecipes, useUser } from '../api.ts'
@@ -12,12 +12,33 @@ import { ImagePicker, type ImageChange } from '../RecipeImage.tsx'
 import { ChipInput, ErrorText, Field, NumberInput, Pending, Toggles, useFormat } from '../ui.tsx'
 import { NutritionSummary } from './RecipePage.tsx'
 
-type Row = Omit<Ingredient, 'food'> & { key: number }
+/**
+ * Units offered in the form. Recipes store only g, ml and pieces, so kg and l are
+ * converted when the form loads and saves. Everything else keeps using g and ml.
+ */
+const ENTRY_UNITS = ['g', 'kg', 'ml', 'l', 'pc'] as const
+type EntryUnit = (typeof ENTRY_UNITS)[number]
+type Row = Omit<Ingredient, 'food' | 'unit'> & { key: number; unit: EntryUnit | null }
+
+function toStored(row: Pick<Row, 'amount' | 'unit'>): { amount: number | null; unit: Unit | null } {
+  const large = row.unit === 'kg' || row.unit === 'l'
+  return {
+    amount: row.amount === null ? null : large ? Math.round(row.amount * 1_000_000) / 1000 : row.amount,
+    unit: row.unit === 'kg' ? 'g' : row.unit === 'l' ? 'ml' : row.unit,
+  }
+}
+/** Shows 1000 g or more as kg, and 1000 ml or more as l. */
+function toEntry(amount: number | null, unit: Unit | null): { amount: number | null; unit: EntryUnit | null } {
+  if (amount === null || amount < 1000 || (unit !== 'g' && unit !== 'ml')) return { amount, unit }
+  return { amount: amount / 1000, unit: unit === 'g' ? 'kg' : 'l' }
+}
 
 /** Common amounts offered for each unit. Any amount can still be typed. */
-const AMOUNTS: Record<Unit, number[]> = {
-  g: [10, 25, 50, 100, 150, 200, 250, 300, 400, 500, 750, 1000],
-  ml: [5, 10, 15, 30, 50, 100, 150, 200, 250, 500, 750, 1000],
+const AMOUNTS: Record<EntryUnit, number[]> = {
+  g: [10, 25, 50, 100, 150, 200, 250, 300, 400, 500, 750],
+  kg: [0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3],
+  ml: [5, 10, 15, 30, 50, 100, 150, 200, 250, 500, 750],
+  l: [0.25, 0.33, 0.5, 0.75, 1, 1.5, 2],
   pc: [0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12],
 }
 
@@ -57,7 +78,7 @@ function RecipeForm({ recipe, foods, canShare, allRecipes }: {
   const set = (change: Partial<typeof form>) => setForm((f) => ({ ...f, ...change }))
   const [steps, setSteps] = useState(recipe?.steps.join('\n') ?? '')
   const [rows, setRows] = useState<Row[]>(() =>
-    recipe ? recipe.ingredients.map(({ food: _, ...i }) => ({ ...i, key: nextKey++ })) : [blankRow()])
+    recipe ? recipe.ingredients.map(({ food: _, ...i }) => ({ ...i, ...toEntry(i.amount, i.unit), key: nextKey++ })) : [blankRow()])
   const [photo, setPhoto] = useState<ImageChange>(undefined)
   // Set after the first save. If the photo upload then fails, trying again won't create a second recipe.
   const [savedId, setSavedId] = useState(recipe?.id)
@@ -79,7 +100,7 @@ function RecipeForm({ recipe, foods, canShare, allRecipes }: {
   }, [foods, allRecipes])
   const tags = useMemo(() => [...new Set(allRecipes.flatMap((r) => r.tags))].sort(), [allRecipes])
   const filled = rows.filter((r) => r.name.trim())
-  const nutrition = recipeNutrition(filled.map((r) => ({ ...r, food: foodById.get(r.foodId ?? '') ?? null })))
+  const nutrition = recipeNutrition(filled.map((r) => ({ ...r, ...toStored(r), food: foodById.get(r.foodId ?? '') ?? null })))
   const update = (key: number, change: Partial<Row>) =>
     setRows((current) => current.map((r) => (r.key === key ? { ...r, ...change } : r)))
 
@@ -87,7 +108,7 @@ function RecipeForm({ recipe, foods, canShare, allRecipes }: {
     // Lines ending in a colon are headings, such as "For the sauce:".
     const parsed = pasted.split('\n').filter((l) => !l.trim().endsWith(':')).flatMap((l) => parseIngredient(l) ?? [])
     const added = parsed.map(({ converted: _, ...p }): Row => ({
-      ...p, key: nextKey++, foodId: foods.find((f) => normalize(f.name) === normalize(p.name))?.id ?? null,
+      ...p, ...toEntry(p.amount, p.unit), key: nextKey++, foodId: foods.find((f) => normalize(f.name) === normalize(p.name))?.id ?? null,
     }))
     setRows([...filled, ...added])
     setConverted(parsed.filter((p) => p.converted).length)
@@ -108,8 +129,9 @@ function RecipeForm({ recipe, foods, canShare, allRecipes }: {
       // Removes numbering such as "1. ", but keeps amounts such as "1.5 l".
       steps: steps.split('\n').map((s) => s.replace(/^\s*(?:\d+[.)]\s+|[-*•]\s+)/, '').trim()).filter(Boolean),
       ingredients: filled.map(({ key: _, ...r }) => {
-        const measured = Boolean(r.amount && r.unit)
-        return { ...r, amount: measured ? r.amount : null, unit: measured ? r.unit : null }
+        const stored = toStored(r)
+        const measured = Boolean(stored.amount && stored.unit)
+        return { ...r, amount: measured ? stored.amount : null, unit: measured ? stored.unit : null }
       }),
     }
     const saved = await action.run(() =>
@@ -227,7 +249,7 @@ function IngredientRow({ row, food, onChange, onRemove, onPick, onEditFood, sugg
 }) {
   const { t } = useTranslation()
   const format = useFormat()
-  const quantity = food ? amountInBasis(row, food) : null
+  const quantity = food ? amountInBasis(toStored(row), food) : null
   const problem = !food || quantity !== null ? ''
     : !row.amount || !row.unit ? 'needsAmount' : row.unit === 'pc' && !food.pieceGrams ? 'needsPiece' : 'needsDensity'
 
@@ -266,16 +288,19 @@ function IngredientRow({ row, food, onChange, onRemove, onPick, onEditFood, sugg
         </div>
         <NumberInput label={t('form.amount')} value={row.amount} onChange={(amount) => onChange({ amount })}
           suggestions={row.unit ? AMOUNTS[row.unit] : undefined} />
-        <select aria-label={t('form.unit')} value={row.unit ?? ''} onChange={(e) => onChange({ unit: (e.target.value || null) as Unit | null })}>
-          {UNITS.map((u) => <option key={u} value={u}>{t(`units.${u}`)}</option>)}
+        <select aria-label={t('form.unit')} value={row.unit ?? ''}
+          onChange={(e) => onChange({ unit: (e.target.value || null) as EntryUnit | null })}>
+          {ENTRY_UNITS.map((u) => <option key={u} value={u}>{t(`units.${u}`)}</option>)}
           <option value="">{t('units.none')}</option>
         </select>
-        <div className="wide name">
+        <div className="note">
           <input aria-label={t('form.note')} placeholder={t('form.note')} maxLength={500}
             value={row.note} onChange={(e) => onChange({ note: e.target.value })} />
         </div>
+        <button type="button" className="danger icon remove" aria-label={t('common.removeItem', { name: row.name })}
+          onClick={onRemove}>×</button>
       </div>
-      <div className="row between small">
+      <div className="row small">
         <div className="row grow">
           {!row.ignoreCalories && (
             <button type="button" onClick={onPick}>{food ? t('form.changeFood') : t('form.linkFood')}</button>
@@ -288,7 +313,6 @@ function IngredientRow({ row, food, onChange, onRemove, onPick, onEditFood, sugg
             {t('form.ignore')}
           </label>
         </div>
-        <button type="button" className="danger icon" aria-label={t('common.removeItem', { name: row.name })} onClick={onRemove}>×</button>
       </div>
       {!row.ignoreCalories && food && problem && (
         <div className="notice small row between">

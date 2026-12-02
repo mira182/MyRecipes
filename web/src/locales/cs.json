@@ -22,7 +22,11 @@
   "recipes": {
     "title": "Recepty", "add": "Přidat recept", "emptyTitle": "Zatím žádné recepty",
     "emptyText": "Přidejte svůj první recept. Ingredience můžete vložit jako text a americké jednotky se převedou na metrické.",
-    "count_one": "{{count}} recept", "count_few": "{{count}} recepty", "count_many": "{{count}} receptu", "count_other": "{{count}} receptů"
+    "count_one": "{{count}} recept", "count_few": "{{count}} recepty", "count_many": "{{count}} receptu", "count_other": "{{count}} receptů",
+    "hidden_one": "{{count}} recept je skrytý kvůli hledání nebo filtrům.",
+    "hidden_few": "{{count}} recepty jsou skryté kvůli hledání nebo filtrům.",
+    "hidden_many": "{{count}} receptu je skryto kvůli hledání nebo filtrům.",
+    "hidden_other": "{{count}} receptů je skrytých kvůli hledání nebo filtrům."
   },
   "search": {
     "text": "Hledat v názvech, ingrediencích, štítcích a postupu", "suitableFor": "Vhodné pro", "filters": "Filtry", "any": "Vše", "maxKcal": "Max. kcal na porci",
@@ -78,11 +82,17 @@
     "check": "Zkontrolovat a uložit", "checkHint": "Před uložením hodnoty zkontrolujte. Potravinu můžete také přejmenovat. Hlavně u nápojů ověřte, jestli hodnoty platí na 100 g, nebo na 100 ml.",
     "pickTitle": "Kalorie: {{name}}", "search": "Hledat potraviny", "searchButton": "Hledat", "noneSaved": "Nenalezeny žádné uložené potraviny.",
     "noResults": "Nic nebylo nalezeno. Zkuste jednodušší název nebo potravinu přidejte ručně.",
-    "tabs": { "saved": "Moje potraviny", "usda": "Základní potraviny", "off": "Balené potraviny", "new": "Zadat hodnoty" },
+    "tabs": { "saved": "Moje potraviny", "barcode": "Čárový kód", "usda": "Základní potraviny", "off": "Balené potraviny", "new": "Zadat hodnoty" },
     "hints": {
       "usda": "Databáze USDA. Hledejte anglicky, například „chicken breast raw“.",
-      "off": "Databáze Open Food Facts. Hledejte česky nebo anglicky, případně zadejte čárový kód. Údaje přidávají sami uživatelé, proto je porovnejte s obalem."
+      "off": "Databáze Open Food Facts. Hledejte česky nebo anglicky. Údaje přidávají sami uživatelé, proto je porovnejte s obalem.",
+      "barcode": "Opište číslo pod čárovým kódem nebo ho naskenujte kamerou. Výrobky se vyhledávají v databázi Open Food Facts."
     },
+    "barcode": "Číslo čárového kódu", "lookUp": "Vyhledat", "scan": "Naskenovat kamerou", "stopScan": "Zastavit skenování",
+    "scanHint": "Podržte čárový kód v klidu před kamerou, tak blízko, aby zabíral většinu obrazu.",
+    "scanNeedsHttps": "Skenování potřebuje kameru, která funguje jen přes HTTPS. Číslo můžete opsat ručně.",
+    "barcodeNotFound": "Open Food Facts nemá výrobek s čárovým kódem {{code}}. Hodnoty můžete zadat z obalu.",
+    "enterFromPackaging": "Zadat hodnoty z obalu",
     "sources": { "manual": "Zadáno ručně", "usda": "USDA", "off": "Open Food Facts" }
   },
   "foods": {
@@ -144,6 +154,10 @@
     "kcalRequired": "Zadejte kalorie v rozmezí 0 až 1000 kcal.", "macroRange": "Bílkoviny, sacharidy ani tuky nemohou přesáhnout 100 g.",
     "goalRange": "Zadejte denní cíl v rozmezí 500 až 10 000 kcal.", "mealsRequired": "Vyberte alespoň jedno jídlo.",
     "recipeRequired": "Vyberte recept.", "titleRequired": "Zadejte název receptu.", "servingsRequired": "Zadejte počet porcí.",
-    "ingredientsRequired": "Přidejte alespoň jednu ingredienci.", "urlInvalid": "Odkaz musí začínat http:// nebo https://."
+    "ingredientsRequired": "Přidejte alespoň jednu ingredienci.", "urlInvalid": "Odkaz musí začínat http:// nebo https://.",
+    "barcodeInvalid": "Tohle není platný čárový kód. Zkontrolujte číslo: má 8 až 14 číslic a poslední z nich je kontrolní.",
+    "cameraDenied": "Kamera není povolená. Povolte ji pro tuto stránku v nastavení prohlížeče, nebo číslo opište.",
+    "cameraMissing": "Nenašla se žádná kamera. Číslo opište ručně.",
+    "cameraFailed": "Kameru se nepodařilo spustit. Zavřete jiné aplikace, které ji používají, nebo číslo opište."
   }
 }

@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { densityFor, nameMatches, normalize, type Food, type FoodInput } from '@myrecipes/shared'
+import { densityFor, isValidBarcode, nameMatches, normalize, type Food, type FoodInput } from '@myrecipes/shared'
 import { api, useAction, useFoods } from './api.ts'
+import { BarcodeScanner, canScan } from './BarcodeScanner.tsx'
 import { Dialog, ErrorText, Field, NumberInput, useFormat } from './ui.tsx'
 
 export const blankFood = (name = ''): FoodInput => ({
@@ -74,7 +75,7 @@ export function FoodDialog({ food, onClose }: { food?: Food; onClose: () => void
   )
 }
 
-const TABS = ['saved', 'usda', 'off', 'new'] as const
+const TABS = ['saved', 'barcode', 'off', 'usda', 'new'] as const
 type Tab = (typeof TABS)[number]
 
 /** Finds a food in the user's list or an online database, or adds one by hand. */
@@ -99,6 +100,21 @@ export function FoodPicker({ name, onPick, onClose }: { name: string; onPick: (f
   }
   const value = (f: FoodInput) => <span className="kcal">{format.kcal(f.kcal)} / 100 {t(`units.${f.basis}`)}</span>
 
+  const [barcode, setBarcode] = useState('')
+  const [scanning, setScanning] = useState(false)
+  /** The barcode that wasn't found, so its values can be entered by hand. */
+  const [missing, setMissing] = useState('')
+  async function lookUp(code: string) {
+    setMissing('')
+    action.setError('')
+    if (!isValidBarcode(code)) return action.setError('barcodeInvalid')
+    // Barcode lookups use the Open Food Facts product database.
+    const found = await action.run(() =>
+      api<FoodInput[]>('GET', `/food-search?${new URLSearchParams({ source: 'off', q: code })}`))
+    if (found?.[0]) setChosen(found[0])
+    else if (found) setMissing(code)
+  }
+
   if (chosen) {
     return (
       <Dialog title={t('food.check')} onClose={onClose}>
@@ -114,9 +130,49 @@ export function FoodPicker({ name, onPick, onClose }: { name: string; onPick: (f
       <div className="row">
         {TABS.map((key) => (
           <button type="button" key={key} aria-pressed={tab === key} disabled={action.busy}
-            onClick={() => { setTab(key); setResults(null); action.setError('') }}>{t(`food.tabs.${key}`)}</button>
+            onClick={() => { setTab(key); setResults(null); setScanning(false); setMissing(''); action.setError('') }}>
+            {t(`food.tabs.${key}`)}
+          </button>
         ))}
       </div>
+      {tab === 'barcode' && (
+        <>
+          <p className="small muted">{t('food.hints.barcode')}</p>
+          <form className="row" onSubmit={(e) => { e.preventDefault(); void lookUp(barcode) }}>
+            <input className="grow" aria-label={t('food.barcode')} placeholder={t('food.barcode')} inputMode="numeric"
+              autoComplete="off" maxLength={14} value={barcode} onChange={(e) => setBarcode(e.target.value.replace(/\D/g, ''))} />
+            <button className="primary" disabled={action.busy || !barcode}>{t('food.lookUp')}</button>
+          </form>
+          {canScan() ? (
+            <div>
+              <button type="button" disabled={action.busy} onClick={() => { action.setError(''); setMissing(''); setScanning(!scanning) }}>
+                {t(scanning ? 'food.stopScan' : 'food.scan')}
+              </button>
+            </div>
+          ) : <p className="small muted">{t('food.scanNeedsHttps')}</p>}
+          {scanning && (
+            <>
+              <BarcodeScanner label={t('food.scan')}
+                onCode={(code) => { setScanning(false); setBarcode(code); void lookUp(code) }}
+                onError={(code) => { setScanning(false); action.setError(code) }} />
+              <p className="small muted" role="status">{t('food.scanHint')}</p>
+            </>
+          )}
+          {action.busy && <p role="status">{t('common.loading')}</p>}
+          <ErrorText code={action.error} />
+          {missing && (
+            <div className="notice stack-s" role="status">
+              <span>{t('food.barcodeNotFound', { code: missing })}</span>
+              <div>
+                {/* Entered by hand, so the calories start empty, but it keeps the barcode. */}
+                <button type="button" onClick={() => setChosen({ ...blankFood(name), sourceId: missing })}>
+                  {t('food.enterFromPackaging')}
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
       {tab === 'new' && <FoodForm food={blankFood(name)} onSaved={onPick} />}
       {tab === 'saved' && (
         <>
