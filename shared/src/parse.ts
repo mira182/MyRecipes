@@ -112,7 +112,7 @@ export function parseIngredient(line: string): ParsedIngredient | null {
     const suffix = unit && unit !== 'pc' ? ` ${unit}` : ''
     notes.unshift(`${roundAmount(amount, unit)}–${roundAmount(amount * rangeRatio, unit)}${suffix}`)
   }
-  ignoreCalories ||= isCalorieFree(name)
+  ignoreCalories ||= isCalorieFree(name, amount === null ? null : unit, measure && !isLiquid(name))
   return {
     name,
     amount: amount === null ? null : roundAmount(amount, unit),

@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
-  amountInBasis, CATEGORIES, convertText, MEALS, nameMatches, normalize, parseIngredient, recipeNutrition, UNITS,
+  amountInBasis, CATEGORIES, convertText, isCalorieFree, MEALS, nameMatches, normalize, parseIngredient, recipeNutrition, UNITS,
   type Category, type Food, type Ingredient, type Recipe, type RecipeInput, type Unit,
 } from '@myrecipes/shared'
 import { api, queryClient, recipeImageUrl, useAction, useFoods, useHousehold, useRecipes, useUser } from '../api.ts'
@@ -257,7 +257,11 @@ function IngredientRow({ row, food, onChange, onRemove, onPick, onEditFood, sugg
             onPick={(o) => {
               const picked = suggestions.find((s) => key(s) === o.key)
               if (picked && 'food' in picked) onChange({ name: picked.food.name, foodId: picked.food.id, ignoreCalories: false })
-              else if (picked) onChange({ name: picked.name })
+              else if (picked) onChange({ name: picked.name, ...(isCalorieFree(picked.name, row.unit) ? { ignoreCalories: true } : {}) })
+            }}
+            // Spices, salt and water are left out of the calories, unless a food is linked. It can be unticked.
+            onLeave={() => {
+              if (!row.foodId && !row.ignoreCalories && isCalorieFree(row.name, row.unit)) onChange({ ignoreCalories: true })
             }} />
         </div>
         <NumberInput label={t('form.amount')} value={row.amount} onChange={(amount) => onChange({ amount })}

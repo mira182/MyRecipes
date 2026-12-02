@@ -57,6 +57,19 @@ describe('parseIngredient', () => {
   ])('%s', (line, name, amount, unit) => {
     expect(parseIngredient(line)).toMatchObject({ name, amount, unit })
   })
+  it('leaves spices, salt and water out of the calories, but never pieces or fresh vegetables', () => {
+    const skipped = (line: string) => parseIngredient(line)?.ignoreCalories
+    for (const line of ['1/4 teaspoon garlic powder', '1 tsp ground cinnamon', '½ tsp freshly ground black pepper',
+      '2 bay leaves', '3 bobkové listy', '4 hřebíčky', '1 lžička mleté papriky', '1 lžička kmínu', '2 g muškátového oříšku', 'Salt to taste', 'pepř',
+      '1 tsp vanilla extract', '1 lžička sušené majoránky', '500 ml vody', '1 lžička papriky', '2 g sušeného česneku',
+      '1 tsp dried onion']) {
+      expect(skipped(line), line).toBe(true)
+    }
+    for (const line of ['2 papriky', '1 cibule', '1 paprika', '200 g kuřecích prsou', '1 onion', '3 garlic cloves',
+      '2 lžíce mouky', '1 cup sugar', '1 tbsp olive oil', '2 bell peppers', '300 g papriky', '200 g cibule']) {
+      expect(skipped(line), line).toBe(false)
+    }
+  })
   it('asks for a check after estimating a weight', () => {
     expect(parseIngredient('1 lžička soli')?.converted).toBe(true)
     expect(parseIngredient('1 tsp vanilla extract')?.converted).toBe(true)

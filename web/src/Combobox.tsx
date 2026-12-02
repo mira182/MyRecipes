@@ -11,7 +11,7 @@ export interface ComboOption {
  * A text box with a list of suggestions, which can be used with a keyboard, mouse
  * or touch. Typing is never limited to the suggestions.
  */
-export function Combobox({ value, onInput, options, onPick, label, placeholder, inputMode, maxLength, arrow }: {
+export function Combobox({ value, onInput, options, onPick, label, placeholder, inputMode, maxLength, arrow, onLeave }: {
   value: string
   onInput: (text: string) => void
   /** Already filtered for what's typed. */
@@ -23,6 +23,8 @@ export function Combobox({ value, onInput, options, onPick, label, placeholder, 
   maxLength?: number
   /** Shows a ▾ like a dropdown, so it's clear there's a list. */
   arrow?: boolean
+  /** Called when the focus leaves the box. */
+  onLeave?: () => void
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
@@ -50,7 +52,7 @@ export function Combobox({ value, onInput, options, onPick, label, placeholder, 
         onChange={(e) => { onInput(e.target.value); setOpen(true); setActive(-1) }}
         onFocus={() => setOpen(true)}
         onClick={() => setOpen(true)}
-        onBlur={() => { setOpen(false); setActive(-1) }}
+        onBlur={() => { setOpen(false); setActive(-1); onLeave?.() }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault()

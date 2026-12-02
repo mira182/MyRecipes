@@ -51,7 +51,7 @@ const DENSITIES: [number, string[]][] = [
 const BY_NAME = new Map(DENSITIES.flatMap(([d, names]) => names.map((n) => [n, d] as const)))
 
 const DESCRIPTORS =
-  /\b(melted|softened|unsalted|salted|cold|warm|hot|boiling|cool|lukewarm|fresh|sifted|packed|firmly|lightly|cooled|chilled|room temperature|unsweetened|uncooked|organic|of|ground|dried|mlety|mleta|mlete|mleteho|suseny|susena|susene|suseneho)\b/g
+  /\b(melted|softened|unsalted|salted|cold|warm|hot|boiling|cool|lukewarm|fresh|sifted|packed|firmly|lightly|cooled|chilled|room temperature|unsweetened|uncooked|organic|of|ground|dried|freshly|crushed|whole|cerstve|cerstvy|cerstva|cerstveho|mlety|mleta|mlete|mleteho|suseny|susena|susene|suseneho)\b/g
 
 function coreName(name: string): string {
   return normalize(name.replace(/\(.*?\)/g, ' ').split(',')[0] ?? '')
@@ -64,9 +64,53 @@ export function densityFor(name: string): number | null {
 
 const NO_CALORIES = new Set(['water', 'ice', 'salt', 'sea salt', 'kosher salt', 'table salt', 'salt and pepper',
   'voda', 'vody', 'led', 'sul', 'soli', 'sul a pepr'])
-export function isCalorieFree(name: string): boolean {
-  return NO_CALORIES.has(coreName(name))
+
+/**
+ * Spices and dried herbs, whose calories aren't counted. Fresh vegetables such as
+ * onion or bell pepper aren't listed, and counted pieces are never skipped (see
+ * isCalorieFree), so "2 papriky" in pieces still counts as bell peppers.
+ */
+const SPICES = new Set([
+  'garlic powder', 'granulated garlic', 'onion powder', 'paprika', 'smoked paprika', 'sweet paprika', 'hot paprika',
+  'cinnamon', 'cumin', 'black pepper', 'white pepper', 'pepper', 'peppercorns', 'chili powder', 'chilli powder',
+  'chili flakes', 'chilli flakes', 'red pepper flakes', 'crushed red pepper', 'cayenne', 'cayenne pepper', 'ginger',
+  'turmeric', 'nutmeg', 'curry powder', 'curry', 'garam masala', 'oregano', 'basil', 'thyme', 'rosemary', 'marjoram',
+  'dill', 'parsley', 'parsley flakes', 'bay leaf', 'bay leaves', 'cloves', 'allspice', 'coriander', 'caraway',
+  'caraway seeds', 'fennel seeds', 'cardamom', 'star anise', 'vanilla', 'vanilla extract', 'italian seasoning',
+  'herbes de provence', 'spices', 'seasoning',
+  'cesnekovy prasek', 'granulovany cesnek', 'cibulovy prasek', 'paprika sladka', 'sladka paprika', 'paprika paliva',
+  'paliva paprika', 'uzena paprika', 'sladke papriky', 'uzene papriky', 'skorice', 'skorici', 'kmin', 'kminu',
+  'rimsky kmin', 'rimskeho kminu', 'pepr', 'pepre', 'cerny pepr', 'cerneho pepre', 'bily pepr', 'chilli', 'chili',
+  'chilli vlocky', 'kajensky pepr', 'zazvor', 'zazvoru', 'kurkuma', 'kurkumy', 'muskatovy orisek', 'muskatoveho orisku',
+  'kari', 'garam masala', 'oregano', 'bazalka', 'bazalky', 'tymian', 'tymianu', 'rozmaryn', 'rozmarynu', 'majoranka',
+  'majoranky', 'kopr', 'kopru', 'petrzelka', 'petrzelky', 'bobkovy list', 'bobkove listy', 'bobkoveho listu',
+  'hrebicek', 'hrebicku', 'nove koreni', 'noveho koreni', 'koriandr', 'koriandru', 'fenykl', 'fenyklu', 'kardamom',
+  'kardamomu', 'badyan', 'vanilka', 'vanilky', 'vanilkovy extrakt', 'koreni',
+])
+
+/** Whole spices that recipes count in pieces, such as "2 bay leaves". */
+const WHOLE_SPICES = new Set([
+  'bay leaf', 'bay leaves', 'cloves', 'star anise', 'allspice', 'cardamom', 'cardamom pods',
+  'bobkovy list', 'bobkove listy', 'bobkoveho listu', 'hrebicek', 'hrebicky', 'hrebicku', 'badyan', 'badyanu',
+  'nove koreni', 'noveho koreni', 'kardamom', 'kardamomu',
+])
+
+/**
+ * Water, salt and spices. Other things counted in pieces are never skipped, so
+ * "2 papriky" (bell peppers) and "1 cibule" keep their calories.
+ */
+export function isCalorieFree(name: string, unit?: string | null, spoon = false): boolean {
+  const core = coreName(name)
+  if (unit === 'pc') return WHOLE_SPICES.has(core)
+  if (NO_CALORIES.has(core) || SPICES.has(core) || WHOLE_SPICES.has(core)) return true
+  // "papriky" or "česnek" can be a vegetable or a spice. It's a spice when it's
+  // ground or dried, or measured with a spoon.
+  const dry = spoon || /\b(ground|dried|powdered|mlet[yaeo]\w*|susen[yaeo]\w*)\b/.test(normalize(name))
+  return dry && VEGETABLE_SPICES.has(core)
 }
+const VEGETABLE_SPICES = new Set([
+  'papriky', 'paprik', 'cesnek', 'cesneku', 'cibule', 'cibuli', 'zazvor', 'zazvoru', 'garlic', 'onion', 'red pepper',
+])
 /** Liquids are measured by volume in metric recipes too, so they stay in ml. */
 const LIQUID_WORDS = new Set([
   'water', 'milk', 'buttermilk', 'cream', 'oil', 'vinegar', 'sauce', 'syrup', 'juice', 'stock', 'broth', 'wine', 'extract',
