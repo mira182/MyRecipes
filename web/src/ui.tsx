@@ -15,7 +15,7 @@ export function useFormat() {
     amount: (amount: number | null, unit: Unit | null) => {
       if (amount === null) return ''
       const d = displayAmount(amount, unit)
-      return d.unit ? `${number(d.value, 2)} ${t(`units.${d.unit}`)}` : number(d.value, 2)
+      return d.unit ? `${number(d.value, 2)} ${t(`units.${d.unit}`, { count: d.value })}` : number(d.value, 2)
     },
     day: (date: string) => new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'numeric', timeZone: 'UTC' })
       .format(new Date(`${date}T00:00:00Z`)),

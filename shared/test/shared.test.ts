@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addDays, convertText, displayAmount, EMPTY_FILTER, filterRecipes, generatePlan, parseIngredient, parseNumber,
-  rankByPantry, recipeNutrition, sameWord, scaleAmount, type Food, type Ingredient, type Recipe,
+  rankByPantry, recipeNutrition, sameWord, scaleAmount, scaleText, type Food, type Ingredient, type Recipe,
 } from '../src/index.ts'
 
 const food = (over: Partial<Food> = {}): Food => ({
@@ -95,6 +95,23 @@ describe('scaling and calories', () => {
   })
   it('does not present partial macros as a total', () => {
     expect(recipeNutrition([ing(), ing({ food: food({ fat: null }) })])).toMatchObject({ protein: 20, fat: null })
+  })
+})
+
+describe('scaling amounts in notes and steps', () => {
+  const scaled = (text: string, factor: number) => scaleText(text, factor).map((p) => (p.scaled ? `[${p.text}]` : p.text)).join('')
+  it.each([
+    ['Add 237 ml water and 1,5 l stock.', 2, 'Add [474 ml] water and [3 l] stock.'],
+    ['1 × 227 g', 1.5, '[1.5 × ]227 g'],
+    ['2 × 400 g; 200 g extra', 2, '[4 × ]400 g; [400 g] extra'],
+    ['15–30 ml', 2, '[30–60 ml]'],
+    ['200g mouky', 0.5, '[100g] mouky'],
+    ['0,25 kg masa', 3, '[0,75 kg] masa'],
+    ['Bake at 175 °C for 20 minutes in a 23 × 33 cm pan with 2 eggs.', 2, 'Bake at 175 °C for 20 minutes in a 23 × 33 cm pan with 2 eggs.'],
+    ['5 large eggs, 3 glasses', 2, '5 large eggs, 3 glasses'],
+  ])('%s × %d', (text, factor, result) => expect(scaled(text, factor)).toBe(result))
+  it('changes nothing for the original portions', () => {
+    expect(scaleText('Add 237 ml water', 1)).toEqual([{ text: 'Add 237 ml water', scaled: false }])
   })
 })
 

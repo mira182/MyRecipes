@@ -7,7 +7,7 @@
     "updateReady": "A new version is ready. Save your work before updating.", "update": "Update"
   },
   "nav": { "label": "Main menu", "recipes": "Recipes", "plan": "Plan", "shopping": "Shopping", "foods": "Foods", "settings": "Settings" },
-  "units": { "g": "g", "kg": "kg", "ml": "ml", "l": "l", "pc": "pcs", "none": "no amount" },
+  "units": { "g": "g", "kg": "kg", "ml": "ml", "l": "l", "pc": "pcs", "pc_one": "pc", "pc_other": "pcs", "none": "no amount" },
   "categories": {
     "chicken": "Chicken", "beef": "Beef", "pork": "Pork", "fish": "Fish and seafood", "otherMeat": "Other meat",
     "vegetarian": "Vegetarian", "vegan": "Vegan", "soup": "Soup", "salad": "Salad", "pasta": "Pasta",
@@ -40,7 +40,7 @@
     "openSource": "Original recipe", "sharedLabel": "Shared", "toShopping": "Add to shopping list", "toPlan": "Add to plan",
     "addedToShopping": "Added to the shopping list.",
     "deleteQuestion": "Delete this recipe? It will also disappear from meal plans. This can't be undone.",
-    "scaledHint": "Amounts written in notes and steps don't change. They're for the original number of portions ({{servings}})."
+    "scaledHint": "All amounts are adjusted for the new number of portions. In notes and steps, amounts in g, kg, ml and l are adjusted too, and shown in bold. Other numbers, such as pieces or pan sizes, are still for {{servings}} portions."
   },
   "nutrition": {
     "perPortion": "per portion", "total_one": "{{value}} for {{portions}} portion",

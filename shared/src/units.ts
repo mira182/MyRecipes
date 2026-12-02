@@ -68,3 +68,50 @@ export function displayAmount(amount: number, unit: Unit | null): { value: numbe
   if (rounded >= 1000 && unit === 'ml') return { value: Math.round(amount / 10) / 100, unit: 'l' }
   return { value: rounded, unit }
 }
+
+export interface TextPart { text: string; scaled: boolean }
+
+const METRIC = String.raw`(kg|dkg|g|ml|dl|cl|l)`
+const AMOUNT = String.raw`\d+(?:[.,]\d+)?`
+/**
+ * Adjusts metric weights and volumes written in text, such as "add 200 ml water" or
+ * "1 × 227 g", for a different number of portions. Temperatures, times, sizes and
+ * piece counts can't be scaled safely, so they're left as they are.
+ */
+export function scaleText(text: string, factor: number): TextPart[] {
+  if (factor === 1) return [{ text, scaled: false }]
+  // Groups: 1 = number of packages, 2 = amount, 3 = top of a range, 4 = space, 5 = unit.
+  const pattern = new RegExp(String.raw`(?<![\d.,])(?:(${AMOUNT})\s*×\s*(?=${AMOUNT}\s*(?:kg|dkg|g|ml|dl|cl|l)\b)` +
+    String.raw`|(${AMOUNT})(?:\s*[–-]\s*(${AMOUNT}))?(\s*)${METRIC}\b)`, 'g')
+  const parts: TextPart[] = []
+  let last = 0
+  let packageSize = false
+  for (const m of text.matchAll(pattern)) {
+    // The size right after "1 ×" is the size of each package, which stays the same.
+    if (packageSize && m.index === last) {
+      packageSize = false
+      continue
+    }
+    packageSize = Boolean(m[1])
+    const comma = m[0].includes(',')
+    const format = (value: number) => (comma ? String(value).replace('.', ',') : String(value))
+    let replaced: string
+    if (m[1]) {
+      // "1 × 227 g" means packages of a fixed size, so the number of packages changes.
+      replaced = `${format(Math.round(Number(m[1].replace(',', '.')) * factor * 100) / 100)} × `
+    } else {
+      const unit = m[5]!
+      const base: Unit | null = unit === 'g' || unit === 'ml' ? unit : null
+      const scale = (n: string) => {
+        const value = Number(n.replace(',', '.')) * factor
+        return format(base ? roundAmount(value, base) : Math.round(value * 100) / 100)
+      }
+      replaced = `${scale(m[2]!)}${m[3] ? `–${scale(m[3])}` : ''}${m[4]}${unit}`
+    }
+    if (m.index > last) parts.push({ text: text.slice(last, m.index), scaled: false })
+    parts.push({ text: replaced, scaled: true })
+    last = m.index + m[0].length
+  }
+  if (last < text.length) parts.push({ text: text.slice(last), scaled: false })
+  return parts
+}

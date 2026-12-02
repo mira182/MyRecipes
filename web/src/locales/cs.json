@@ -40,7 +40,7 @@
     "openSource": "Původní recept", "sharedLabel": "Sdílený", "toShopping": "Přidat na nákupní seznam", "toPlan": "Přidat do plánu",
     "addedToShopping": "Přidáno na nákupní seznam.",
     "deleteQuestion": "Smazat tento recept? Zmizí také z jídelníčků. Tuto akci nelze vrátit zpět.",
-    "scaledHint": "Množství uvedená v poznámkách a postupu se nepřepočítávají. Platí pro původní počet porcí ({{servings}})."
+    "scaledHint": "Všechna množství jsou přepočítaná na nový počet porcí. V poznámkách a postupu se přepočítávají i množství v g, kg, ml a l a jsou zvýrazněná tučně. Ostatní čísla, například počet kusů nebo rozměry formy, platí pro {{servings}} porce."
   },
   "nutrition": {
     "perPortion": "na porci", "total_one": "{{value}} na {{portions}} porci",
