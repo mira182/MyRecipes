@@ -7,10 +7,22 @@ argument-hint: <YouTube link> [cs|en] [dev]
 # YouTube video → MyRecipes recipe
 
 Arguments: `$ARGUMENTS`. The first is the video link. Optional extras:
-- `cs` or `en`: the language to write the recipe in. Without one, use the video's language.
+- `cs` or `en`: the language to write the recipe in. This overrides the language from Settings.
 - `dev`: save to the development database instead of the real app.
 
 Run every command from the repository root.
+
+## 0. Choose the language
+
+Unless `cs` or `en` was given, use the language chosen in the account's Settings:
+
+```
+docker compose exec -T app node server/src/importRecipe.ts --account
+```
+
+(For `dev`: `node --env-file=.env.dev server/src/importRecipe.ts --account`.) This prints `{"email": …, "language": "cs"}`. If `language` is null, the account has never opened the app since this was added. Use the video's language then, and tell the user that opening the app once saves their language.
+
+Write the whole recipe in that language: title, ingredient names and notes, and steps. Translate when the video is in another language. Tags too, except names of dishes or cuisines that don't translate.
 
 ## 1. Read the video's details
 
@@ -73,7 +85,8 @@ Rules:
   - Name the food plainly ("sweet paprika", not "really good quality Hungarian paprika"). Put details in the note.
   - For a second part such as dumplings, list its ingredients too, and say which part they belong to in the note, such as "1 egg, for the dumplings". Don't write heading lines.
 - **Steps:** short and in your own words, in the order they're cooked. Each step is one action or a closely related group, with times and temperatures. Write amounts in steps with their units ("add 250 ml stock"), so the app scales them with the portions. Don't copy the description or transcript word for word.
-- Write `title`, ingredient names and steps in the chosen language. Translate when the video is in another language.
+- Write everything in the language from step 0. In Czech, use Czech units and food names, such as "1 lžička soli", "2 lžíce oleje", "1 hrnek mouky" or "3 stroužky česneku". The app's parser understands them.
+- When translating, convert spoken US units the same way: "a cup of flour" becomes "1 hrnek hladké mouky". Don't translate the amounts into grams yourself; the app converts them.
 
 ## 4. Check, then save
 

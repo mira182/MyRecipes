@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply } from 'fastify'
-import { MIN_PASSWORD_LENGTH, type RegistrationMode, type User } from '@myrecipes/shared'
+import { LANGUAGE_CODES, MIN_PASSWORD_LENGTH, type RegistrationMode, type User } from '@myrecipes/shared'
 import { z } from 'zod'
 import { pool, transaction, type Db } from './db.ts'
 import { addMember, getHousehold, householdId, joinWithCode, leaveHousehold } from './households.ts'
@@ -21,7 +21,7 @@ const newAccount = z.object({ email, password, name, inviteCode: z.string().trim
 const profile = z.object({ name, calorieGoal: z.number().int().min(500).max(10000) })
 const passwordChange = z.object({ current: z.string().max(200), next: password })
 
-const USER = 'u.id, u.email, u.name, u.calorie_goal as "calorieGoal"'
+const USER = 'u.id, u.email, u.name, u.calorie_goal as "calorieGoal", u.language'
 
 export async function userForToken(token: string | undefined): Promise<User | null> {
   if (!token) return null
@@ -91,6 +91,12 @@ export function accountRoutes(app: FastifyInstance) {
     const p = parse(profile, req.body)
     const { rows } = await pool.query(
       `update users u set name = $2, calorie_goal = $3 where id = $1 returning ${USER}`, [req.user.id, p.name, p.calorieGoal])
+    return rows[0]
+  })
+
+  app.put('/api/me/language', async (req) => {
+    const { language } = parse(z.object({ language: z.enum(LANGUAGE_CODES) }), req.body)
+    const { rows } = await pool.query(`update users u set language = $2 where id = $1 returning ${USER}`, [req.user.id, language])
     return rows[0]
   })
 

@@ -1,10 +1,11 @@
+import type { LanguageCode } from '@myrecipes/shared'
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import cs from './locales/cs.json'
 import en from './locales/en.json'
 
 /** To add a language, add its locale file here. The tests check that no texts are missing. */
-export const LANGUAGES = { en: { name: 'English', texts: en }, cs: { name: 'Čeština', texts: cs } }
+export const LANGUAGES = { en: { name: 'English', texts: en }, cs: { name: 'Čeština', texts: cs } } satisfies Record<LanguageCode, { name: string, texts: object }>
 export type Language = keyof typeof LANGUAGES
 export const THEMES = ['system', 'light', 'dark'] as const
 export type Theme = (typeof THEMES)[number]

@@ -146,6 +146,14 @@ describe('API', () => {
       .toContain(`Updated: /recipes/${id}`)
     expect((await imported()).title).toBe('Imported rice 2')
     expect(run(['--email', 'anna@example.com'], { ...file, category: 'nonsense' }).stderr).toContain('not valid')
+
+    // The language chosen in Settings, which /youtube-recipe writes recipes in.
+    const account = () => JSON.parse(run(['--email', 'anna@example.com', '--account'], {}).stdout)
+    expect(account()).toEqual({ email: 'anna@example.com', language: null })
+    expect((await anna.call('PUT', '/api/me/language', { language: 'cs' })).body).toMatchObject({ name: 'anna', language: 'cs' })
+    expect((await anna.call('PUT', '/api/me/language', { language: 'de' })).status).toBe(400)
+    expect((await anna.call('GET', '/api/me')).body.language).toBe('cs')
+    expect(account()).toEqual({ email: 'anna@example.com', language: 'cs' })
     await anna.call('DELETE', `/api/recipes/${id}`)
   })
 

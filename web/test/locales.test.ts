@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { CATEGORIES, FOOD_CATEGORIES, FOOD_SOURCES, MEALS, UNITS } from '@myrecipes/shared'
+import { CATEGORIES, FOOD_CATEGORIES, FOOD_SOURCES, LANGUAGE_CODES, MEALS, UNITS } from '@myrecipes/shared'
 import cs from '../src/locales/cs.json'
 import en from '../src/locales/en.json'
 
@@ -27,6 +27,10 @@ describe('translations', () => {
       expect(text.trim(), key).not.toBe('')
       expect(variables(text), key).toEqual(variables(texts.en[key] ?? texts.en[key.replace(PLURAL, '_other')]!))
     }
+  })
+  it('match the languages the server accepts', () => {
+    const files = readdirSync(join(root, 'web/src/locales')).map((f) => f.replace('.json', ''))
+    expect(files.sort()).toEqual([...LANGUAGE_CODES].sort())
   })
   it.each(['en', 'cs'] as const)('have every plural form (%s)', (language) => {
     const forms = new Intl.PluralRules(language).resolvedOptions().pluralCategories

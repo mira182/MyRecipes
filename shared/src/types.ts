@@ -82,7 +82,15 @@ export interface PlanEntry {
 export interface ShoppingInput { name: string; amount: number | null; unit: Unit | null }
 export interface ShoppingItem extends ShoppingInput { id: string; checked: boolean }
 
-export interface User { id: string; email: string; name: string; calorieGoal: number }
+/** Languages the app is translated into. The web app also needs a locale file for each. */
+export const LANGUAGE_CODES = ['en', 'cs'] as const
+export type LanguageCode = (typeof LANGUAGE_CODES)[number]
+
+export interface User {
+  id: string; email: string; name: string; calorieGoal: number
+  /** The language last chosen in Settings, so tools such as /youtube-recipe can use it. Null until then. */
+  language: LanguageCode | null
+}
 export interface Household {
   id: string
   name: string

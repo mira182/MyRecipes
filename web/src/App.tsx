@@ -2,7 +2,8 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router'
 import { useRegisterSW } from 'virtual:pwa-register/react'
-import { useMe } from './api.ts'
+import type { LanguageCode, User } from '@myrecipes/shared'
+import { api, queryClient, useMe } from './api.ts'
 import { FoodsPage } from './pages/FoodsPage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
 import { PlanPage } from './pages/PlanPage.tsx'
@@ -33,8 +34,16 @@ function useOnline() {
 }
 
 export function App() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const me = useMe()
+  // Keeps the account's language in step with Settings, for tools such as /youtube-recipe.
+  // If it fails, for example offline, it's tried again the next time the app opens.
+  const language = i18n.language as LanguageCode
+  useEffect(() => {
+    if (me.data && me.data.language !== language) {
+      api<User>('PUT', '/me/language', { language }).then((user) => queryClient.setQueryData(['me'], user), () => {})
+    }
+  }, [me.data, language])
   const online = useOnline()
   const { pathname } = useLocation()
   const { needRefresh: [updateReady], updateServiceWorker } = useRegisterSW()

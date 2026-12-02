@@ -1,11 +1,13 @@
 // Saves a recipe from a JSON file into someone's account. The /youtube-recipe command uses it.
 // Usage: node server/src/importRecipe.ts [--email someone@example.com] [--replace] [--dry-run] < recipe.json
+//        node server/src/importRecipe.ts [--email someone@example.com] --account
 //
 // The JSON has the same fields as the recipe form, but ingredients are written as lines such as
 // "1/4 tsp garlic powder" or "salt, to taste". They are converted the same way as text pasted into
 // the form, and linked to saved foods with the same name. "image" may be a YouTube thumbnail link.
 // --email can be left out when there is only one account. A recipe from the same link is only
-// overwritten with --replace. --dry-run shows the result without saving anything.
+// overwritten with --replace. --dry-run shows the result without saving anything. --account prints
+// the account's email and the language chosen in its Settings (null if never chosen), as JSON.
 import { normalize, parseIngredient, type RecipeInput } from '@myrecipes/shared'
 import { z } from 'zod'
 import { pool } from './db.ts'
@@ -26,8 +28,8 @@ function option(name: string): string | undefined {
   return i < 0 ? undefined : process.argv[i + 1]
 }
 
-async function owner(email: string | undefined): Promise<{ id: string, email: string }> {
-  const { rows } = await pool.query('select id, email from users where $1::text is null or email = $1',
+async function owner(email: string | undefined): Promise<{ id: string, email: string, language: string | null }> {
+  const { rows } = await pool.query('select id, email, language from users where $1::text is null or email = $1',
     [email?.trim().toLowerCase() ?? null])
   if (rows.length === 1) return rows[0]
   throw new Error(email ? 'No account uses that email address.' : 'There are several accounts, so add --email.')
@@ -44,6 +46,11 @@ async function download(link: string): Promise<Buffer> {
 }
 
 async function main() {
+  if (process.argv.includes('--account')) {
+    const { email, language } = await owner(option('--email'))
+    console.log(JSON.stringify({ email, language }))
+    return
+  }
   const chunks: Buffer[] = []
   for await (const chunk of process.stdin) chunks.push(chunk as Buffer)
   const draft = file.parse(JSON.parse(Buffer.concat(chunks).toString('utf8')))
@@ -58,7 +65,7 @@ async function main() {
     })),
   })
 
-  console.log(`${input.title} — ${input.servings} portions, ${input.category}, for ${user.email}`)
+  console.log(`${input.title} — ${input.servings} portions, ${input.category}, for ${user.email} (language: ${user.language ?? 'not set'})`)
   for (const [n, p] of parsed.entries()) {
     const i = input.ingredients[n]!
     console.log(`  ${i.amount ?? ''} ${i.unit ?? ''} ${i.name}${i.note ? `, ${i.note}` : ''}`.replace(/ {2,}/g, ' ') +
