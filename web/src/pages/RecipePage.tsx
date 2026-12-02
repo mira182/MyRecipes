@@ -63,15 +63,7 @@ function RecipeDetail({ recipe }: { recipe: Recipe }) {
         {recipe.tags.length > 0 && <div className="row">{recipe.tags.map((tag) => <span className="chip" key={tag}>{tag}</span>)}</div>}
       </div>
 
-      <section className="panel row between">
-        <div className="stack-s">
-          <strong id="portions">{t('recipe.servings')}</strong>
-          <div className="row" role="group" aria-labelledby="portions">
-            <button className="icon" aria-label={t('recipe.fewer')} disabled={servings <= 1} onClick={() => step(-1)}>−</button>
-            <div className="portions"><NumberInput label={t('recipe.servings')} value={input} onChange={setInput} /></div>
-            <button className="icon" aria-label={t('recipe.more')} onClick={() => step(1)}>+</button>
-          </div>
-        </div>
+      <section className="panel">
         <NutritionSummary nutrition={recipeNutrition(recipe.ingredients)} servings={recipe.servings} shown={servings} />
       </section>
 
@@ -88,8 +80,17 @@ function RecipeDetail({ recipe }: { recipe: Recipe }) {
       <ErrorText code={action.error} />
       {added && <p role="status">{added}</p>}
       <div className="columns">
-        <section className="panel">
-          <h2>{t('recipe.ingredients')}</h2>
+        <section className="panel stack-s">
+          <div className="row between">
+            <h2>{t('recipe.ingredients')}</h2>
+            {/* Changing the portions recalculates the amounts below, so it sits with them. */}
+            <div className="row" role="group" aria-labelledby="portions">
+              <span id="portions" className="small"><strong>{t('recipe.servings')}</strong></span>
+              <button className="icon" aria-label={t('recipe.fewer')} disabled={servings <= 1} onClick={() => step(-1)}>−</button>
+              <div className="portions"><NumberInput label={t('recipe.servings')} value={input} onChange={setInput} /></div>
+              <button className="icon" aria-label={t('recipe.more')} onClick={() => step(1)}>+</button>
+            </div>
+          </div>
           <ul className="lines">
             {recipe.ingredients.map((i, index) => (
               <li className="ingredient" key={index}>
