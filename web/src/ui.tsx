@@ -69,7 +69,7 @@ export function NumberInput({ value, onChange, label, id, suggestions }: {
     const options = suggestions.map((n) => ({ key: String(n), label: show(n) }))
       .filter((o) => !typed || (o.label.startsWith(typed) && o.label !== typed))
     return (
-      <Combobox label={label ?? ''} value={text} inputMode="decimal" options={options} onInput={type}
+      <Combobox label={label ?? ''} value={text} inputMode="decimal" options={options} onInput={type} arrow
         onPick={(o) => { setText(o.label); onChange(Number(o.key)) }} />
     )
   }

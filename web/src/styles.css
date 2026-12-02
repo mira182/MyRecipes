@@ -167,3 +167,8 @@ dialog::backdrop { background: var(--color-backdrop); }
 }
 .combobox-list li[aria-selected='true'] { background: var(--color-surface-2); }
 .combobox-hint { flex: none; font-size: 0.85rem; }
+.has-arrow input { padding-right: 2rem; }
+.combobox-arrow {
+  position: absolute; right: 0.7rem; top: 50%; transform: translateY(-50%);
+  color: var(--color-text); pointer-events: none;
+}

@@ -11,7 +11,7 @@ export interface ComboOption {
  * A text box with a list of suggestions, which can be used with a keyboard, mouse
  * or touch. Typing is never limited to the suggestions.
  */
-export function Combobox({ value, onInput, options, onPick, label, placeholder, inputMode, maxLength }: {
+export function Combobox({ value, onInput, options, onPick, label, placeholder, inputMode, maxLength, arrow }: {
   value: string
   onInput: (text: string) => void
   /** Already filtered for what's typed. */
@@ -21,6 +21,8 @@ export function Combobox({ value, onInput, options, onPick, label, placeholder, 
   placeholder?: string
   inputMode?: 'text' | 'decimal'
   maxLength?: number
+  /** Shows a ▾ like a dropdown, so it's clear there's a list. */
+  arrow?: boolean
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
@@ -34,7 +36,13 @@ export function Combobox({ value, onInput, options, onPick, label, placeholder, 
   }
 
   return (
-    <div className="combobox">
+    <div className={arrow ? 'combobox has-arrow' : 'combobox'}>
+      {/* Clicks pass through the arrow to the box, which opens the list. */}
+      {arrow && (
+        <svg className="combobox-arrow" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )}
       <input
         role="combobox" aria-label={label} aria-autocomplete="list" aria-expanded={shown} aria-controls={id}
         aria-activedescendant={shown && active >= 0 ? `${id}-${active}` : undefined}
