@@ -1,15 +1,19 @@
 import type { Unit } from './types.ts'
 import { normalize } from './text.ts'
 
-interface UnitDef { unit: Unit; factor: number; imperial: boolean }
+/**
+ * `measure` marks spoons and cups. They measure volume, but for dry foods
+ * they're converted to grams when the food's weight per ml is known.
+ */
+interface UnitDef { unit: Unit; factor: number; imperial: boolean; measure?: boolean }
 const CUP = 236.588237
 
 /** Words are accent-free and lower case. Volumes are US customary. */
-const UNITS_BY_WORDS: [string, Unit, number, boolean][] = [
+const UNITS_BY_WORDS: [string, Unit, number, boolean, boolean?][] = [
   ['fluid ounces|fluid ounce|fl oz|fl. oz', 'ml', 29.57353, true],
-  ['tablespoons|tablespoon|tbsps|tbsp|tbs', 'ml', 15, true],
-  ['teaspoons|teaspoon|tsps|tsp', 'ml', 5, true],
-  ['cups|cup', 'ml', CUP, true],
+  ['tablespoons|tablespoon|tbsps|tbsp|tbs', 'ml', 15, true, true],
+  ['teaspoons|teaspoon|tsps|tsp', 'ml', 5, true, true],
+  ['cups|cup', 'ml', CUP, true, true],
   ['pints|pint|pt', 'ml', CUP * 2, true],
   ['quarts|quart|qt', 'ml', CUP * 4, true],
   ['gallons|gallon|gal', 'ml', CUP * 16, true],
@@ -23,13 +27,14 @@ const UNITS_BY_WORDS: [string, Unit, number, boolean][] = [
   ['cl', 'ml', 10, false],
   ['dl', 'ml', 100, false],
   ['liters|litres|liter|litre|litru|litry|litr|l', 'ml', 1000, false],
-  ['polevkove lzice|polevkova lzice|lzice|lzic', 'ml', 15, false],
-  ['cajove lzicky|cajova lzicka|lzicky|lzicka|lzicek', 'ml', 5, false],
-  ['hrnky|hrnek|hrnku', 'ml', 250, false],
+  ['polevkove lzice|polevkova lzice|lzice|lzic', 'ml', 15, false, true],
+  ['cajove lzicky|cajova lzicka|lzicky|lzicka|lzicek', 'ml', 5, false, true],
+  ['hrnky|hrnek|hrnku', 'ml', 250, false, true],
   ['pieces|piece|pcs|pc|kusy|kusu|kus|ks', 'pc', 1, false],
 ]
 const UNIT_WORDS = UNITS_BY_WORDS
-  .flatMap(([list, unit, factor, imperial]) => list.split('|').map((word) => ({ word, unit, factor, imperial })))
+  .flatMap(([list, unit, factor, imperial, measure = false]) =>
+    list.split('|').map((word) => ({ word, unit, factor, imperial, measure })))
   .sort((a, b) => b.word.length - a.word.length)
 
 /** Reads a unit at the start of `text` (in composed Unicode form) and returns what follows it. */
@@ -37,7 +42,7 @@ export function takeUnit(text: string): (UnitDef & { rest: string }) | null {
   // Recipe shorthand, where case matters: T = tablespoon, t = teaspoon.
   const short = /^([Tt])\.?\s+(?=\S)/.exec(text)
   if (short) {
-    return { unit: 'ml', factor: short[1] === 'T' ? 15 : 5, imperial: true, rest: text.slice(short[0].length) }
+    return { unit: 'ml', factor: short[1] === 'T' ? 15 : 5, imperial: true, measure: true, rest: text.slice(short[0].length) }
   }
   for (const { word, ...unit } of UNIT_WORDS) {
     const after = text.slice(word.length)

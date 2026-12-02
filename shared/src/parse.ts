@@ -1,5 +1,5 @@
 import type { Unit } from './types.ts'
-import { densityFor, isCalorieFree } from './density.ts'
+import { densityFor, isCalorieFree, isLiquid } from './density.ts'
 import { roundAmount, takeUnit } from './units.ts'
 
 const FRACTIONS: Record<string, string> = {
@@ -46,6 +46,8 @@ export function parseIngredient(line: string): ParsedIngredient | null {
   let amount: number | null = null
   let unit: Unit | null = null
   let converted = false
+  /** Measured with a spoon or cup. */
+  let measure = false
   /** For a range such as "1-2", how many times larger the top value is. */
   let rangeRatio: number | null = null
 
@@ -74,6 +76,7 @@ export function parseIngredient(line: string): ParsedIngredient | null {
       amount *= found.factor
       unit = found.unit
       converted = found.imperial
+      measure = found.measure ?? false
       text = found.rest
     } else {
       unit = 'pc'
@@ -97,12 +100,13 @@ export function parseIngredient(line: string): ParsedIngredient | null {
   }
   name = name.replace(/\s+/g, ' ').trim() || line.trim()
 
-  // Cups of a solid are more useful as a weight, but only when its density is known.
+  // Spoons and cups of a dry food are more useful as a weight, but only when its
+  // weight per ml is known. Liquids stay in ml, as in metric recipes.
   const density = densityFor(name)
-  const liquid = /\b(water|milk|buttermilk|cream|oil|vinegar|sauce|syrup)\b/i.test(name)
-  if (converted && unit === 'ml' && amount !== null && density && !liquid && amount >= 30) {
+  if (measure && unit === 'ml' && amount !== null && density && !isLiquid(name)) {
     amount *= density
     unit = 'g'
+    converted = true
   }
   if (rangeRatio !== null && amount !== null) {
     const suffix = unit && unit !== 'pc' ? ` ${unit}` : ''

@@ -29,7 +29,7 @@ describe('parseIngredient', () => {
     ['2 (8-ounce) packages cream cheese', 'cream cheese', 454, 'g'],
     ['1 stick butter', 'butter', 113, 'g'],
     ['2 T olive oil', 'olive oil', 30, 'ml'],
-    ['1 t salt', 'salt', 5, 'ml'],
+    ['1 t salt', 'salt', 6, 'g'],
     ['1 cup butter beans', 'butter beans', 237, 'ml'],
     ['200g mouky', 'mouky', 200, 'g'],
     ['1,5 l vody', 'vody', 1500, 'ml'],
@@ -37,15 +37,36 @@ describe('parseIngredient', () => {
     ['1,000 g potatoes', 'potatoes', 1000, 'g'],
     ['20 dkg šunky', 'šunky', 200, 'g'],
     ['2 lžíce oleje', 'oleje', 30, 'ml'],
-    ['1 lžička soli', 'soli', 5, 'ml'],
+    ['1 lžička soli', 'soli', 6, 'g'],
     ['3 garlic cloves', 'garlic cloves', 3, 'pc'],
     ['2 lemons', 'lemons', 2, 'pc'],
+    // Spoons and cups of dry foods become grams; liquids and unknown foods stay in ml.
+    ['1/4 teaspoon garlic powder', 'garlic powder', 0.78, 'g'],
+    ['1 tsp ground cinnamon', 'ground cinnamon', 2.7, 'g'],
+    ['½ tsp smoked paprika', 'smoked paprika', 1.2, 'g'],
+    ['1 tbsp baking soda', 'baking soda', 14, 'g'],
+    ['2 tbsp sugar', 'sugar', 26, 'g'],
+    ['2 lžíce hladké mouky', 'hladké mouky', 16, 'g'],
+    ['1 lžička mleté skořice', 'mleté skořice', 2.7, 'g'],
+    ['1 hrnek cukru', 'cukru', 213, 'g'],
+    ['2 tbsp soy sauce', 'soy sauce', 30, 'ml'],
+    ['1 tsp vanilla extract', 'vanilla extract', 5, 'ml'],
+    ['1 hrnek mléka', 'mléka', 250, 'ml'],
+    ['1 tsp za\'atar', 'za\'atar', 5, 'ml'],
+    ['100 ml mouky', 'mouky', 100, 'ml'],
   ])('%s', (line, name, amount, unit) => {
     expect(parseIngredient(line)).toMatchObject({ name, amount, unit })
   })
+  it('asks for a check after estimating a weight', () => {
+    expect(parseIngredient('1 lžička soli')?.converted).toBe(true)
+    expect(parseIngredient('1 tsp vanilla extract')?.converted).toBe(true)
+    expect(parseIngredient('200 g mouky')?.converted).toBe(false)
+    expect(parseIngredient('1 lžička octa')?.converted).toBe(false)
+  })
   it('keeps notes, ranges and unmeasured ingredients', () => {
     expect(parseIngredient('1 onion, finely chopped')).toMatchObject({ name: 'onion', note: 'finely chopped' })
-    expect(parseIngredient('1-2 tbsp honey')).toMatchObject({ name: 'honey', amount: 15, unit: 'ml', note: '15–30 ml' })
+    expect(parseIngredient('1-2 tbsp honey')).toMatchObject({ name: 'honey', amount: 21, unit: 'g', note: '21–43 g' })
+    expect(parseIngredient('1-2 tbsp olive oil')).toMatchObject({ name: 'olive oil', amount: 15, unit: 'ml', note: '15–30 ml' })
     expect(parseIngredient('2 až 3 cibule')).toMatchObject({ name: 'cibule', amount: 2, unit: 'pc', note: '2–3' })
     expect(parseIngredient('Salt to taste')).toMatchObject({ name: 'Salt', amount: null, unit: null, ignoreCalories: true })
     expect(parseIngredient('  ')).toBeNull()
