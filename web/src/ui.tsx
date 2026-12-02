@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { displayAmount, normalize, parseNumber, type Unit } from '@myrecipes/shared'
 import { errorCode } from './api.ts'
+import { Combobox } from './Combobox.tsx'
 
 /** Formats numbers, amounts and dates in the chosen language. */
 export function useFormat() {
@@ -39,11 +40,13 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 }
 
 /** A number box that accepts both 1.5 and 1,5, as well as fractions. Empty means null. */
-export function NumberInput({ value, onChange, label, id }: {
+export function NumberInput({ value, onChange, label, id, suggestions }: {
   value: number | null
   onChange: (value: number | null) => void
   label?: string
   id?: string
+  /** Common values offered in a list. Any number can still be typed. */
+  suggestions?: number[]
 }) {
   const { i18n } = useTranslation()
   const show = (v: number | null) => {
@@ -55,13 +58,24 @@ export function NumberInput({ value, onChange, label, id }: {
     // Follow changes made elsewhere, but leave what's being typed alone.
     setText((current) => (parseNumber(current) === value ? current : show(value)))
   }, [value])
+  const type = (raw: string) => {
+    const next = raw.replace(/[^\d.,/ ]/g, '')
+    setText(next)
+    onChange(parseNumber(next))
+  }
+  if (suggestions) {
+    // Typing is still free: the list only offers common values, starting with what's typed.
+    const typed = text.trim()
+    const options = suggestions.map((n) => ({ key: String(n), label: show(n) }))
+      .filter((o) => !typed || (o.label.startsWith(typed) && o.label !== typed))
+    return (
+      <Combobox label={label ?? ''} value={text} inputMode="decimal" options={options} onInput={type}
+        onPick={(o) => { setText(o.label); onChange(Number(o.key)) }} />
+    )
+  }
   return (
     <input id={id} type="text" inputMode="decimal" autoComplete="off" aria-label={label} value={text}
-      onChange={(e) => {
-        const next = e.target.value.replace(/[^\d.,/ ]/g, '')
-        setText(next)
-        onChange(parseNumber(next))
-      }} />
+      onChange={(e) => type(e.target.value)} />
   )
 }
 

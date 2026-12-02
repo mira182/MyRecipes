@@ -1,0 +1,79 @@
+import { useId, useState, type ReactNode } from 'react'
+
+export interface ComboOption {
+  key: string
+  label: string
+  /** Extra detail shown on the right, such as calories. */
+  hint?: ReactNode
+}
+
+/**
+ * A text box with a list of suggestions, which can be used with a keyboard, mouse
+ * or touch. Typing is never limited to the suggestions.
+ */
+export function Combobox({ value, onInput, options, onPick, label, placeholder, inputMode, maxLength }: {
+  value: string
+  onInput: (text: string) => void
+  /** Already filtered for what's typed. */
+  options: ComboOption[]
+  onPick: (option: ComboOption) => void
+  label: string
+  placeholder?: string
+  inputMode?: 'text' | 'decimal'
+  maxLength?: number
+}) {
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(-1)
+  const shown = open && options.length > 0
+
+  function pick(option: ComboOption) {
+    onPick(option)
+    setOpen(false)
+    setActive(-1)
+  }
+
+  return (
+    <div className="combobox">
+      <input
+        role="combobox" aria-label={label} aria-autocomplete="list" aria-expanded={shown} aria-controls={id}
+        aria-activedescendant={shown && active >= 0 ? `${id}-${active}` : undefined}
+        value={value} placeholder={placeholder} inputMode={inputMode} maxLength={maxLength} autoComplete="off"
+        onChange={(e) => { onInput(e.target.value); setOpen(true); setActive(-1) }}
+        onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)}
+        onBlur={() => { setOpen(false); setActive(-1) }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault()
+            if (!open) return setOpen(true)
+            const step = e.key === 'ArrowDown' ? 1 : -1
+            setActive((i) => (options.length ? (i + step + options.length) % options.length : -1))
+          } else if (e.key === 'Enter' && shown && active >= 0) {
+            // Picks the highlighted suggestion instead of saving the form.
+            e.preventDefault()
+            pick(options[active]!)
+          } else if (e.key === 'Escape' && shown) {
+            e.preventDefault()
+            e.stopPropagation()
+            setOpen(false)
+          }
+        }}
+      />
+      {shown && (
+        <ul id={id} role="listbox" aria-label={label} className="combobox-list">
+          {options.map((option, i) => (
+            <li key={option.key} id={`${id}-${i}`} role="option" aria-selected={i === active}
+              // Keeps the focus in the box, so picking doesn't close the list first.
+              onPointerDown={(e) => e.preventDefault()}
+              onPointerEnter={() => setActive(i)}
+              onClick={() => pick(option)}>
+              <span>{option.label}</span>
+              {option.hint && <span className="combobox-hint">{option.hint}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}

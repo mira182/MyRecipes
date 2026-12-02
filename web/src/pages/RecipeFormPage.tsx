@@ -2,16 +2,27 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
-  amountInBasis, CATEGORIES, convertText, MEALS, normalize, parseIngredient, recipeNutrition, UNITS,
+  amountInBasis, CATEGORIES, convertText, MEALS, nameMatches, normalize, parseIngredient, recipeNutrition, UNITS,
   type Category, type Food, type Ingredient, type Recipe, type RecipeInput, type Unit,
 } from '@myrecipes/shared'
 import { api, queryClient, recipeImageUrl, useAction, useFoods, useHousehold, useRecipes, useUser } from '../api.ts'
+import { Combobox, type ComboOption } from '../Combobox.tsx'
 import { FoodDialog, FoodPicker } from '../FoodDialog.tsx'
 import { ImagePicker, type ImageChange } from '../RecipeImage.tsx'
 import { ChipInput, ErrorText, Field, NumberInput, Pending, Toggles, useFormat } from '../ui.tsx'
 import { NutritionSummary } from './RecipePage.tsx'
 
 type Row = Omit<Ingredient, 'food'> & { key: number }
+
+/** Common amounts offered for each unit. Any amount can still be typed. */
+const AMOUNTS: Record<Unit, number[]> = {
+  g: [10, 25, 50, 100, 150, 200, 250, 300, 400, 500, 750, 1000],
+  ml: [5, 10, 15, 30, 50, 100, 150, 200, 250, 500, 750, 1000],
+  pc: [0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12],
+}
+
+/** A saved food (which links its calories) or a name used in another recipe. */
+type Suggestion = { food: Food } | { name: string }
 let nextKey = 1
 const blankRow = (): Row => ({ key: nextKey++, name: '', amount: null, unit: 'g', note: '', foodId: null, ignoreCalories: false })
 
@@ -57,6 +68,15 @@ function RecipeForm({ recipe, foods, canShare, allRecipes }: {
   const [editing, setEditing] = useState<Food | null>(null)
 
   const foodById = useMemo(() => new Map(foods.map((f) => [f.id, f])), [foods])
+  // Saved foods come first. Names from other recipes are added once, and only if they aren't saved foods.
+  const suggestions = useMemo((): Suggestion[] => {
+    const seen = new Set(foods.map((f) => normalize(f.name)))
+    const names = allRecipes.flatMap((r) => r.ingredients.map((i) => i.name)).filter((name) => {
+      const key = normalize(name)
+      return !seen.has(key) && seen.add(key)
+    })
+    return [...foods.map((food) => ({ food })), ...names.sort((a, b) => a.localeCompare(b)).map((name) => ({ name }))]
+  }, [foods, allRecipes])
   const tags = useMemo(() => [...new Set(allRecipes.flatMap((r) => r.tags))].sort(), [allRecipes])
   const filled = rows.filter((r) => r.name.trim())
   const nutrition = recipeNutrition(filled.map((r) => ({ ...r, food: foodById.get(r.foodId ?? '') ?? null })))
@@ -157,7 +177,7 @@ function RecipeForm({ recipe, foods, canShare, allRecipes }: {
               <IngredientRow key={row.key} row={row} food={foodById.get(row.foodId ?? '') ?? null}
                 onChange={(change) => update(row.key, change)}
                 onRemove={() => setRows(rows.filter((r) => r.key !== row.key))}
-                onPick={() => setPicking(row)} onEditFood={setEditing} />
+                onPick={() => setPicking(row)} onEditFood={setEditing} suggestions={suggestions} />
             ))}
           </ul>
           <div><button type="button" onClick={() => setRows([...rows, blankRow()])}>{t('form.addIngredient')}</button></div>
@@ -196,8 +216,9 @@ function RecipeForm({ recipe, foods, canShare, allRecipes }: {
   )
 }
 
-function IngredientRow({ row, food, onChange, onRemove, onPick, onEditFood }: {
+function IngredientRow({ row, food, onChange, onRemove, onPick, onEditFood, suggestions }: {
   row: Row
+  suggestions: Suggestion[]
   food: Food | null
   onChange: (change: Partial<Row>) => void
   onRemove: () => void
@@ -209,14 +230,38 @@ function IngredientRow({ row, food, onChange, onRemove, onPick, onEditFood }: {
   const quantity = food ? amountInBasis(row, food) : null
   const problem = !food || quantity !== null ? ''
     : !row.amount || !row.unit ? 'needsAmount' : row.unit === 'pc' && !food.pieceGrams ? 'needsPiece' : 'needsDensity'
+
+  const key = (s: Suggestion) => ('food' in s ? `food:${s.food.id}` : `name:${s.name}`)
+  const typed = row.name.trim()
+  const nameOptions: ComboOption[] = !typed ? [] : suggestions
+    .filter((s) => {
+      const name = 'food' in s ? s.food.name : s.name
+      // Hide the suggestion that's already chosen.
+      if ('food' in s ? s.food.id === row.foodId && name === row.name : name === row.name) return false
+      return normalize(name).includes(normalize(typed)) || nameMatches(name, typed)
+    })
+    .slice(0, 8)
+    .map((s) => ({
+      key: key(s),
+      label: 'food' in s ? s.food.name : s.name,
+      hint: 'food' in s
+        ? <span className="kcal">{format.kcal(s.food.kcal)} / 100 {t(`units.${s.food.basis}`)}</span>
+        : undefined,
+    }))
   return (
     <li className="stack-s">
       <div className="edit-row">
         <div className="wide name">
-          <input aria-label={t('form.ingredientName')} placeholder={t('form.ingredientName')} maxLength={200}
-            value={row.name} onChange={(e) => onChange({ name: e.target.value })} />
+          <Combobox label={t('form.ingredientName')} placeholder={t('form.ingredientName')} maxLength={200}
+            value={row.name} onInput={(name) => onChange({ name })} options={nameOptions}
+            onPick={(o) => {
+              const picked = suggestions.find((s) => key(s) === o.key)
+              if (picked && 'food' in picked) onChange({ name: picked.food.name, foodId: picked.food.id, ignoreCalories: false })
+              else if (picked) onChange({ name: picked.name })
+            }} />
         </div>
-        <NumberInput label={t('form.amount')} value={row.amount} onChange={(amount) => onChange({ amount })} />
+        <NumberInput label={t('form.amount')} value={row.amount} onChange={(amount) => onChange({ amount })}
+          suggestions={row.unit ? AMOUNTS[row.unit] : undefined} />
         <select aria-label={t('form.unit')} value={row.unit ?? ''} onChange={(e) => onChange({ unit: (e.target.value || null) as Unit | null })}>
           {UNITS.map((u) => <option key={u} value={u}>{t(`units.${u}`)}</option>)}
           <option value="">{t('units.none')}</option>
