@@ -30,6 +30,39 @@ Open the HTTPS address on the phone and choose **Install app** or **Add to Home 
 returns "This request isn't allowed", your proxy is changing the `Host` header. Add
 `APP_ORIGIN: https://your-address` to the app's environment in `compose.yml`.
 
+### Run it on a Synology NAS
+
+Needs DSM 7.2 with **Container Manager** installed from Package Center.
+
+1. **Turn on SSH:** Control Panel → Terminal & SNMP → *Enable SSH service*. Use an account in the
+   administrators group.
+2. **Deploy** from this folder on your PC (only committed changes are sent):
+
+   ```powershell
+   .\scripts\deploy-nas.ps1 -Target youradmin@your-nas-ip -Port 22
+   ```
+
+   Use the SSH port you set in DSM; `-Port` can be left out if it's 22.
+
+   SSH asks for the account's password, then `sudo` asks again. The app goes to
+   `/volume1/docker/myrecipes`. On the first run the script creates `.env` there with a random
+   database password; edit that file on the NAS later to add `USDA_API_KEY`. Run the same command
+   again to update the app: the data stays.
+3. **Hostname and certificate:** Control Panel → External Access → DDNS → *Add* a Synology DDNS
+   name, such as `yourname.synology.me`, and tick *Get a certificate from Let's Encrypt*. The
+   certificate also covers `recipes.yourname.synology.me`.
+4. **Reverse proxy:** Control Panel → Login Portal → Advanced → Reverse Proxy → *Create*:
+   - Source: HTTPS, hostname `recipes.yourname.synology.me`, port 443
+   - Destination: HTTP, `localhost`, port 8080
+   - Then, in Security → Certificate → *Settings*, check that entry uses the synology.me certificate.
+5. **From outside your home** (optional): forward port 443 on your router to the NAS.
+   At home, without it, the address only works if your router supports NAT loopback.
+6. Open `https://recipes.yourname.synology.me` and create your account straight away.
+
+If sign-in says "This request isn't allowed", set `APP_ORIGIN=https://recipes.yourname.synology.me`
+in the NAS's `.env` and deploy again. Back up and reset passwords on the NAS as below, after
+`cd /volume1/docker/myrecipes`, with `sudo` in front of each `docker compose` command.
+
 ### Back up and restore
 
 Create a backup in `backups/`, then copy it to another device:
