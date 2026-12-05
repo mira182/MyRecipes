@@ -1,17 +1,17 @@
 # Copies the committed app to a Synology NAS over SSH and (re)starts it there.
-# Usage: .\scripts\deploy-nas.ps1 -Target admin@192.168.1.10 [-Port 22] [-Dir /volume1/docker/myrecipes]
+# Usage: .\scripts\deploy-nas.ps1 -Target admin@192.168.1.10 [-Port 22] [-Dir /volume2/Apps/MyRecipes]
 # The NAS keeps its own .env (made from .env.example on the first run) and its database.
 param(
   [Parameter(Mandatory)] [string] $Target,
   [int] $Port = 22,
-  [string] $Dir = '/volume1/docker/myrecipes'
+  [string] $Dir = '/volume2/Apps/MyRecipes'
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
 
 if (git status --porcelain) { Write-Warning 'Uncommitted changes are not deployed: only the last commit is.' }
 
-# Unpacked first in /tmp as you, because only root may write under /volume1.
+# Unpacked first in /tmp as you, because only root may write at the top of a volume.
 $staging = '/tmp/myrecipes-deploy'
 $archive = Join-Path $env:TEMP 'myrecipes-deploy.tar'
 git archive --format=tar -o $archive HEAD

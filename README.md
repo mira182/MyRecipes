@@ -45,7 +45,7 @@ Needs DSM 7.2 with **Container Manager** installed from Package Center.
    Use the SSH port you set in DSM; `-Port` can be left out if it's 22.
 
    SSH asks for the account's password, then `sudo` asks again. The app goes to
-   `/volume1/docker/myrecipes`. On the first run the script creates `.env` there with a random
+   `/volume2/Apps/MyRecipes`. On the first run the script creates `.env` there with a random
    database password; edit that file on the NAS later to add `USDA_API_KEY`. Run the same command
    again to update the app: the data stays.
 3. **Hostname and certificate:** Control Panel → External Access → DDNS → *Add* a Synology DDNS
@@ -61,7 +61,7 @@ Needs DSM 7.2 with **Container Manager** installed from Package Center.
 
 If sign-in says "This request isn't allowed", set `APP_ORIGIN=https://recipes.yourname.synology.me`
 in the NAS's `.env` and deploy again. Back up and reset passwords on the NAS as below, after
-`cd /volume1/docker/myrecipes`, with `sudo` in front of each `docker compose` command.
+`cd /volume2/Apps/MyRecipes`, with `sudo` in front of each `docker compose` command.
 
 ### Back up and restore
 
