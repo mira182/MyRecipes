@@ -17,10 +17,15 @@ Run every command from the repository root.
 Unless `cs` or `en` was given, use the language chosen in the account's Settings:
 
 ```
-docker compose exec -T app node server/src/importRecipe.ts --account
+node --env-file=.env scripts/import.ts --account
 ```
 
-(For `dev`: `node --env-file=.env.dev server/src/importRecipe.ts --account`.) This prints `{"email": …, "language": "cs"}`. If `language` is null, the account has never opened the app since this was added. Use the video's language then, and tell the user that opening the app once saves their language.
+(For `dev`: `node --env-file=.env.dev server/src/importRecipe.ts --account`.)
+
+This saves to the app at `IMPORT_URL` with the import key `IMPORT_KEY`, both in `.env`. If the
+script says they're missing or the key is refused, stop and tell the user to create a key in the
+app's Settings, under **Import key**, and put both lines in `.env`. Never ask them to paste the key
+into the chat. This prints `{"email": …, "language": "cs"}`. If `language` is null, the account has never opened the app since this was added. Use the video's language then, and tell the user that opening the app once saves their language.
 
 Write the whole recipe in that language: title, ingredient names and notes, and steps. Translate when the video is in another language. Tags too, except names of dishes or cuisines that don't translate.
 
@@ -93,7 +98,7 @@ Rules:
 For the real app (default):
 
 ```
-docker compose exec -T app node server/src/importRecipe.ts --dry-run < "<recipe.json>"
+node --env-file=.env scripts/import.ts --dry-run < "<recipe.json>"
 ```
 
 For `dev`: `node --env-file=.env.dev server/src/importRecipe.ts --dry-run < "<recipe.json>"`.
@@ -106,13 +111,13 @@ The dry run prints each ingredient as it will be stored.
 If a line came out wrong, such as a name containing an amount or the wrong unit, fix the JSON and run the dry run again.
 
 Then run the same command without `--dry-run`.
-- If there are several accounts, it asks for `--email`. Ask the user which email to use.
+- For `dev` only: if there are several accounts, it asks for `--email`. Ask the user which email to use.
 - If the recipe was imported before, it refuses. Ask the user before running again with `--replace`.
 - "Saved without an image" is only a warning, because the recipe itself was saved.
 
 ## 5. Report
 
-Give the user the link (`http://localhost:8080` + the printed path; for `dev`, `http://localhost:3000`).
+Give the user the link: the real app prints the full address; for `dev`, it's `http://localhost:3000` + the printed path.
 
 Then tell them briefly:
 - the number of portions

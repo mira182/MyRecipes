@@ -1,0 +1,87 @@
+// Turns a recipe file, as written by the /youtube-recipe command, into a saved recipe.
+// Used by the import API (with an import key) and by importRecipe.ts (on the server itself).
+//
+// The file has the same fields as the recipe form, but ingredients are written as lines such as
+// "1/4 tsp garlic powder" or "salt, to taste". They are converted the same way as text pasted into
+// the form, and linked to saved foods with the same name. "image" may be a YouTube thumbnail link.
+import { normalize, parseIngredient, type RecipeInput } from '@myrecipes/shared'
+import { z } from 'zod'
+import { pool } from './db.ts'
+import { MAX_IMAGE_BYTES, storeImage } from './images.ts'
+import { recipeInput, saveRecipe } from './recipes.ts'
+
+export const recipeFile = z.object({
+  title: z.string(), category: z.string(), meals: z.array(z.string()).default([]), tags: z.array(z.string()).default([]),
+  servings: z.number(), minutes: z.number().int().nullable().default(null), sourceUrl: z.string().nullable().default(null),
+  steps: z.array(z.string()), ingredients: z.array(z.string()).min(1), shared: z.boolean().default(false),
+  image: z.string().nullable().default(null),
+})
+// Only YouTube's image server, so the file can't make the server fetch other addresses.
+const IMAGE_HOST = 'i.ytimg.com'
+
+export interface ImportUser { id: string, email: string, language: string | null }
+export interface ImportResult {
+  /** A heading line, then one line per ingredient as it will be stored. */
+  lines: string[]
+  /** Set unless it was a dry run. */
+  saved?: { path: string, updated: boolean }
+  warning?: string
+}
+
+/** A recipe from the same link exists, and `replace` wasn't asked for. */
+export class AlreadyImported extends Error {
+  path: string
+  constructor(path: string) {
+    super(`A recipe from this link already exists: ${path}`)
+    this.path = path
+  }
+}
+
+/** Explains a ZodError from `importRecipe` in a few readable lines. */
+export const invalidMessage = (err: z.ZodError) => `The recipe is not valid:\n${z.prettifyError(err)}`
+
+async function download(link: string): Promise<Buffer> {
+  const url = new URL(link)
+  if (url.protocol !== 'https:' || url.hostname !== IMAGE_HOST) throw new Error(`Images can only come from ${IMAGE_HOST}.`)
+  const res = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(20_000) })
+  if (!res.ok) throw new Error(`The image could not be downloaded (${res.status}).`)
+  const data = Buffer.from(await res.arrayBuffer())
+  if (data.length > MAX_IMAGE_BYTES) throw new Error('The image is too large.')
+  return data
+}
+
+/** Throws a ZodError if the file isn't valid, and AlreadyImported for a repeated link without `replace`. */
+export async function importRecipe(user: ImportUser, value: unknown, options: { dryRun?: boolean, replace?: boolean } = {}): Promise<ImportResult> {
+  const draft = recipeFile.parse(value)
+  const { rows: foods } = await pool.query('select id, name from foods where user_id = $1', [user.id])
+
+  const parsed = draft.ingredients.filter((l) => !l.trim().endsWith(':')).flatMap((l) => parseIngredient(l) ?? [])
+  const input: RecipeInput = recipeInput.parse({
+    ...draft,
+    ingredients: parsed.map(({ converted: _, ...p }) => ({
+      ...p, foodId: foods.find((f) => normalize(f.name) === normalize(p.name))?.id ?? null,
+    })),
+  })
+
+  const lines = [`${input.title} — ${input.servings} portions, ${input.category}, for ${user.email} (language: ${user.language ?? 'not set'})`]
+  for (const [n, p] of parsed.entries()) {
+    const i = input.ingredients[n]!
+    lines.push(`  ${i.amount ?? ''} ${i.unit ?? ''} ${i.name}${i.note ? `, ${i.note}` : ''}`.replace(/ {2,}/g, ' ') +
+      [p.converted && ' [converted]', i.foodId && ' [linked food]', i.ignoreCalories && ' [no calories]'].filter(Boolean).join(''))
+  }
+  if (options.dryRun) return { lines }
+
+  const existing: string | undefined = input.sourceUrl ? (await pool.query(
+    'select id from recipes where owner_id = $1 and source_url = $2 limit 1', [user.id, input.sourceUrl])).rows[0]?.id : undefined
+  if (existing && !options.replace) throw new AlreadyImported(`/recipes/${existing}`)
+  const recipe = await saveRecipe(user.id, input, existing ?? null)
+  const result: ImportResult = { lines, saved: { path: `/recipes/${recipe.id}`, updated: Boolean(existing) } }
+  if (draft.image) {
+    try {
+      await storeImage(user.id, recipe.id, await download(draft.image))
+    } catch (err) {
+      result.warning = `Saved without an image: ${(err as Error).message}`
+    }
+  }
+  return result
+}

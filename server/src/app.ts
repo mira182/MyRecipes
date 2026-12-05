@@ -10,6 +10,7 @@ import { accountRoutes, COOKIE, publicAccountRoutes, userForToken } from './acco
 import { pool } from './db.ts'
 import { HttpError } from './http.ts'
 import { imageRoutes } from './images.ts'
+import { importKeyRoutes, importRoutes } from './importApi.ts'
 import { planningRoutes } from './planning.ts'
 import { recipeRoutes } from './recipes.ts'
 
@@ -64,6 +65,7 @@ export async function buildApp(options: { logger?: boolean } = {}) {
     return { ok: true }
   })
   publicAccountRoutes(app)
+  importRoutes(app)
 
   // Everything registered in here requires a signed-in user.
   await app.register(async (secure) => {
@@ -76,6 +78,7 @@ export async function buildApp(options: { logger?: boolean } = {}) {
     recipeRoutes(secure)
     imageRoutes(secure)
     planningRoutes(secure)
+    importKeyRoutes(secure)
   })
 
   const web = fileURLToPath(new URL('../../web/dist', import.meta.url))

@@ -157,6 +157,48 @@ describe('API', () => {
     await anna.call('DELETE', `/api/recipes/${id}`)
   })
 
+  it('imports over HTTPS only with the account\'s current import key', async () => {
+    const keyed = (key: string) => (method: Method, url: string, body?: object) =>
+      client().call(method, url, body, { authorization: `Bearer ${key}` })
+    const file = {
+      title: 'Keyed rice', category: 'vegetarian', servings: 2, steps: ['Cook.'],
+      sourceUrl: 'https://www.youtube.com/watch?v=keyedkeyed1', ingredients: ['200 g rice', '1/2 cup water'],
+    }
+    expect((await anna.call('GET', '/api/me/import-key')).body).toEqual({ exists: false })
+    expect((await client().call('POST', '/api/import', { recipe: file })).body).toEqual({ error: 'badKey' })
+    expect((await client().call('POST', '/api/me/import-key')).status).toBe(401)
+
+    const first = (await anna.call('POST', '/api/me/import-key')).body.key as string
+    expect(first).toMatch(/^mr_/)
+    expect((await anna.call('GET', '/api/me/import-key')).body).toEqual({ exists: true })
+    expect(JSON.stringify((await pool.query('select import_key_hash from users')).rows)).not.toContain(first)
+    const key = (await anna.call('POST', '/api/me/import-key')).body.key as string
+    expect((await keyed(first)('GET', '/api/import/account')).status).toBe(401) // Replaced.
+    const call = keyed(key)
+    expect((await call('GET', '/api/import/account')).body).toEqual({ email: 'anna@example.com', language: 'cs' })
+    // The key only works for importing.
+    expect((await call('GET', '/api/recipes')).status).toBe(401)
+
+    const dry = await call('POST', '/api/import', { recipe: file, dryRun: true })
+    expect(dry.body.saved).toBeUndefined()
+    expect(dry.body.lines.join('\n')).toContain('[linked food]')
+    const saved = await call('POST', '/api/import', { recipe: file })
+    expect(saved.body.saved).toMatchObject({ updated: false })
+    const path = saved.body.saved.path as string
+    expect((await anna.call('GET', '/api/recipes')).body.find((r: { id: string }) => path.endsWith(r.id)))
+      .toMatchObject({ title: 'Keyed rice', ownerName: 'anna' })
+    expect((await call('POST', '/api/import', { recipe: file })).body).toMatchObject({ error: 'exists', path })
+    expect((await call('POST', '/api/import', { recipe: { ...file, title: 'Keyed rice 2' }, replace: true })).body.saved)
+      .toEqual({ path, updated: true })
+    const invalid = await call('POST', '/api/import', { recipe: { ...file, category: 'nonsense' } })
+    expect(invalid.status).toBe(400)
+    expect(invalid.body.message).toContain('not valid')
+
+    expect((await anna.call('DELETE', '/api/me/import-key')).status).toBe(200)
+    expect((await call('POST', '/api/import', { recipe: file, dryRun: true })).status).toBe(401)
+    await anna.call('DELETE', `/api${path}`)
+  })
+
   it('stores food categories', async () => {
     const saved = await anna.call('POST', '/api/foods', food({ name: 'Eidam', category: 'dairy' }))
     expect(saved.body.category).toBe('dairy')

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { MIN_PASSWORD_LENGTH, type Household } from '@myrecipes/shared'
 import { api, clearOfflineData, queryClient, useAction, useHousehold, useUser } from '../api.ts'
@@ -45,6 +46,7 @@ export function SettingsPage() {
           : household.data ? <HouseholdDetails household={household.data} /> : <NoHousehold />}
       </section>
       <Password />
+      <ImportKey />
       <section className="panel stack-s small">
         <h2>{t('settings.sources')}</h2>
         <p>{t('settings.sourcesText')}</p>
@@ -119,6 +121,43 @@ function Password() {
       {saved && <p role="status">{t('common.saved')}</p>}
       <div><button disabled={action.busy || !form.current || !form.next}>{t('settings.password')}</button></div>
     </form>
+  )
+}
+
+function ImportKey() {
+  const { t } = useTranslation()
+  const action = useAction()
+  const status = useQuery({ queryKey: ['importKey'], queryFn: () => api<{ exists: boolean }>('GET', '/me/import-key') })
+  const [key, setKey] = useState('')
+  async function create() {
+    const result = await action.run(() => api<{ key: string }>('POST', '/me/import-key'))
+    if (result) setKey(result.key)
+    await status.refetch()
+  }
+  async function remove() {
+    if (await action.run(() => api('DELETE', '/me/import-key'))) setKey('')
+    await status.refetch()
+  }
+  return (
+    <section className="panel stack">
+      <h2>{t('importKey.title')}</h2>
+      <p className="small">{t('importKey.text')}</p>
+      {status.data === undefined ? <Pending query={status} /> : status.data.exists && !key && <p className="small muted">{t('importKey.exists')}</p>}
+      {key && (
+        <div className="notice stack-s" role="status">
+          <code>{key}</code><span className="small">{t('importKey.shown')}</span>
+        </div>
+      )}
+      <ErrorText code={action.error} />
+      {status.data && (
+        <div className="row">
+          <button disabled={action.busy} onClick={create}>{t(status.data.exists ? 'importKey.replace' : 'importKey.create')}</button>
+          {status.data.exists && (
+            <ConfirmButton label={t('importKey.delete')} question={t('importKey.deleteQuestion')} disabled={action.busy} action={() => void remove()} />
+          )}
+        </div>
+      )}
+    </section>
   )
 }
 

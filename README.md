@@ -83,7 +83,13 @@ Restoring **replaces the current data**:
 
 ### Recipes from YouTube videos
 
-In Claude Code, opened in this folder, type:
+First, in the app's Settings, under **Import key**, create a key. Then add these lines to `.env` in
+this folder on the computer where you run Claude Code, with your app's address:
+
+    IMPORT_URL=https://recipes.example.com
+    IMPORT_KEY=mr_…
+
+Then, in Claude Code, opened in this folder, type:
 
     /youtube-recipe https://www.youtube.com/watch?v=… [cs|en]
 

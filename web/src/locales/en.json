@@ -130,6 +130,14 @@
     "sourcesText": "Packaged food data comes from Open Food Facts contributors, under the ODbL licence. Basic food data comes from USDA FoodData Central.",
     "logout": "Sign out"
   },
+  "importKey": {
+    "title": "Import key",
+    "text": "With a key, the /youtube-recipe command in Claude Code can save recipes from YouTube videos into your account. Anyone who has the key can add recipes to your account, so keep it private.",
+    "exists": "You have a key. A new key replaces it, and the old one stops working.",
+    "create": "Create key", "replace": "Create new key", "delete": "Delete key",
+    "deleteQuestion": "Delete the key? /youtube-recipe won't be able to save recipes until you create a new one.",
+    "shown": "Copy the key now: it won't be shown again. Put it in the .env file next to the app's code, as IMPORT_KEY=…"
+  },
   "household": {
     "title": "Household",
     "intro": "People in a household have one shared shopping list and can share recipes. Meal plans stay private. When you join, the items on your current shopping list move to the shared one.",
@@ -143,7 +151,7 @@
   "errors": {
     "server": "Something went wrong. Please try again.", "offline": "Can't connect. Check your connection and try again.",
     "invalid": "Some of the values aren't valid. Please check them.", "notFound": "This doesn't exist, or you don't have access to it.",
-    "forbidden": "This request isn't allowed.", "signedOut": "Please sign in again.",
+    "forbidden": "This request isn't allowed.", "badKey": "The import key is wrong or was deleted.", "signedOut": "Please sign in again.",
     "tooMany": "Too many attempts. Wait a minute and try again.", "badLogin": "Wrong email or password.",
     "badPassword": "Your current password is wrong.", "emailTaken": "An account with this email already exists.",
     "emailInvalid": "Enter a valid email address.", "nameRequired": "Enter a name.", "passwordShort": "The password is too short.",

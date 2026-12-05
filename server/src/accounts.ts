@@ -39,7 +39,7 @@ async function startSession(db: Db, reply: FastifyReply, userId: string) {
 }
 
 /** Limits guesses per IP address on anything that checks a password or invite code. */
-const limited = { config: { rateLimit: { max: Number(process.env.AUTH_RATE_LIMIT ?? 10), timeWindow: '1 minute' } } }
+export const limited = { config: { rateLimit: { max: Number(process.env.AUTH_RATE_LIMIT ?? 10), timeWindow: '1 minute' } } }
 
 export function publicAccountRoutes(app: FastifyInstance) {
   app.get('/api/auth/config', async () => {
