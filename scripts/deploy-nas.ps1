@@ -11,28 +11,18 @@ Set-Location (Split-Path $PSScriptRoot)
 
 if (git status --porcelain) { Write-Warning 'Uncommitted changes are not deployed: only the last commit is.' }
 
+# Unpacked first in /tmp as you, because only root may write under /volume1.
+$staging = '/tmp/myrecipes-deploy'
 $archive = Join-Path $env:TEMP 'myrecipes-deploy.tar'
 git archive --format=tar -o $archive HEAD
 try {
-  Write-Host "Copying to ${Target}:$Dir ..."
+  Write-Host "Copying to $Target ..."
   # Windows PowerShell can't redirect a file into a command, so cmd does it.
-  cmd /c "ssh -p $Port $Target `"mkdir -p '$Dir' && tar -xf - -C '$Dir'`" < `"$archive`""
+  cmd /c "ssh -p $Port $Target `"rm -rf $staging && mkdir -p $staging && tar -xf - -C $staging`" < `"$archive`""
   if ($LASTEXITCODE) { throw 'Copying to the NAS failed.' }
 } finally { Remove-Item $archive }
 
-# sudo asks for your DSM password; Synology's docker needs root.
-$remote = @"
-set -e
-cd '$Dir'
-if [ ! -f .env ]; then
-  cp .env.example .env
-  sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=`$(tr -dc A-Za-z0-9 </dev/urandom | head -c 32)/" .env
-  echo 'Created .env with a random database password. Edit it on the NAS to add USDA_API_KEY or APP_ORIGIN.'
-fi
-if sudo docker compose version >/dev/null 2>&1; then DC='sudo docker compose'; else DC='sudo docker-compose'; fi
-`$DC up -d --build --remove-orphans
-`$DC ps
-"@
-ssh -t -p $Port $Target ($remote -replace "`r", '')
+Write-Host "Installing in $Dir (sudo asks for your DSM password) ..."
+ssh -t -p $Port $Target "sudo sh $staging/scripts/nas-install.sh '$Dir'"
 if ($LASTEXITCODE) { throw 'Starting the app on the NAS failed.' }
 Write-Host 'Done. The app listens on port 8080 of the NAS (localhost only); point the DSM reverse proxy at it.'
