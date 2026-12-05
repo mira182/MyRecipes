@@ -2,6 +2,8 @@ name: myrecipes
 services:
   app:
     build: .
+    # On the NAS, the image GitHub publishes (see .github/workflows/publish.yml); elsewhere, built here.
+    image: ${APP_IMAGE:-myrecipes-app}
     restart: unless-stopped
     depends_on: { db: { condition: service_healthy } }
     environment:
@@ -39,5 +41,16 @@ services:
     command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to app:3000
     ports: ["80:80", "443:443"]
     volumes: ["caddydata:/data"]
+
+  # Only on the NAS (COMPOSE_PROFILES=autodeploy in .env): every 5 minutes, installs the newest
+  # image from GitHub if there is one. It restarts only the app; the database keeps running.
+  updater:
+    image: docker:28-cli
+    profiles: [autodeploy]
+    restart: unless-stopped
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock", ".:/project:ro"]
+    working_dir: /project
+    entrypoint: ["sh", "-c"]
+    command: ["while true; do docker compose pull -q app && docker compose up -d --no-deps app; sleep 300; done"]
 
 volumes: { dbdata: {}, caddydata: {} }

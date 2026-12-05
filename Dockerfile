@@ -1,4 +1,5 @@
-FROM node:24-alpine AS build
+# The web bundle is the same on every processor, so it is built natively even for ARM images.
+FROM --platform=$BUILDPLATFORM node:24-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY shared/package.json shared/

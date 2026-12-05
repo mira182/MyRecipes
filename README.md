@@ -36,31 +36,38 @@ Needs DSM 7.2 with **Container Manager** installed from Package Center.
 
 1. **Turn on SSH:** Control Panel → Terminal & SNMP → *Enable SSH service*. Use an account in the
    administrators group.
-2. **Deploy** from this folder on your PC (only committed changes are sent):
+2. **Publish the app:** push to `main` on GitHub. The *Test and publish* workflow runs the tests,
+   then publishes the app's image to GitHub's container registry. After the first run, open the
+   repository's **Packages** → `myrecipes` → *Package settings* and make it **Public**, so the NAS
+   can download it without a password.
+3. **Install it on the NAS**, once, from this folder on your PC:
 
    ```powershell
    .\scripts\deploy-nas.ps1 -Target youradmin@your-nas-ip -Port 22
    ```
 
-   Use the SSH port you set in DSM; `-Port` can be left out if it's 22.
+   Use the SSH port you set in DSM; `-Port` can be left out if it's 22. SSH asks for the account's
+   password, then `sudo` asks again. The app goes to `/volume2/Apps/MyRecipes`. On the first run
+   the script creates `.env` there with a random database password; edit that file on the NAS
+   later to add `USDA_API_KEY`.
 
-   SSH asks for the account's password, then `sudo` asks again. The app goes to
-   `/volume2/Apps/MyRecipes`. On the first run the script creates `.env` there with a random
-   database password; edit that file on the NAS later to add `USDA_API_KEY`. Run the same command
-   again to update the app: the data stays.
-3. **Hostname and certificate:** Control Panel → External Access → DDNS → *Add* a Synology DDNS
-   name, such as `yourname.synology.me`, and tick *Get a certificate from Let's Encrypt*. The
-   certificate also covers `recipes.yourname.synology.me`.
-4. **Reverse proxy:** Control Panel → Login Portal → Advanced → Reverse Proxy → *Create*:
+   **From then on, every push to `main` updates the app by itself**: once the workflow has
+   published the new image, the NAS installs it within 5 minutes and your data stays. Run the
+   script again only when `compose.yml` changes. The `updater` container that does this can
+   control Docker on the NAS, like Container Manager itself.
+4. **Hostname and certificate:** Control Panel → External Access → DDNS → *Add* a Synology DDNS
+   name, such as `yourname.synology.me`. Then Control Panel → Security → Certificate → *Add* →
+   *Get a certificate from Let's Encrypt* for `recipes.yourname.synology.me`.
+5. **Reverse proxy:** Control Panel → Login Portal → Advanced → Reverse Proxy → *Create*:
    - Source: HTTPS, hostname `recipes.yourname.synology.me`, port 443
    - Destination: HTTP, `localhost`, port 8080
-   - Then, in Security → Certificate → *Settings*, check that entry uses the synology.me certificate.
-5. **From outside your home** (optional): forward port 443 on your router to the NAS.
+   - Then, in Security → Certificate → *Settings*, pick the new certificate for that entry.
+6. **From outside your home** (optional): forward port 443 on your router to the NAS.
    At home, without it, the address only works if your router supports NAT loopback.
-6. Open `https://recipes.yourname.synology.me` and create your account straight away.
+7. Open `https://recipes.yourname.synology.me` and create your account straight away.
 
 If sign-in says "This request isn't allowed", set `APP_ORIGIN=https://recipes.yourname.synology.me`
-in the NAS's `.env` and deploy again. Back up and reset passwords on the NAS as below, after
+in the NAS's `.env` and run the deploy script again. Back up and reset passwords on the NAS as below, after
 `cd /volume2/Apps/MyRecipes`, with `sudo` in front of each `docker compose` command.
 
 ### Back up and restore

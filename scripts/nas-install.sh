@@ -1,10 +1,12 @@
 #!/bin/sh
 # Run on the NAS as root by deploy-nas.ps1: installs the unpacked app into $1 and (re)starts it.
+# With an image name as $2, the NAS runs that image from GitHub and installs new ones by itself.
 set -e
 # sudo's PATH on DSM can leave out where Container Manager puts docker.
 export PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 src=$(cd "$(dirname "$0")/.." && pwd)
 dir=$1
+image=$2
 
 mkdir -p "$dir"
 cp -R "$src/." "$dir/"
@@ -16,8 +18,21 @@ if [ ! -f .env ]; then
   chmod 600 .env
   echo 'Created .env with a random database password. Edit it on the NAS to add USDA_API_KEY or APP_ORIGIN.'
 fi
+# Sets a line in .env, adding it if it's missing.
+setting() {
+  if grep -q "^$1=" .env; then sed -i "s#^$1=.*#$1=$2#" .env; else echo "$1=$2" >> .env; fi
+}
+if [ -n "$image" ]; then
+  setting APP_IMAGE "$image"
+  setting COMPOSE_PROFILES autodeploy
+fi
 
 if docker compose version >/dev/null 2>&1; then dc='docker compose'; else dc='docker-compose'; fi
-$dc up -d --build --remove-orphans
+if grep -q '^APP_IMAGE=.' .env; then
+  $dc pull app
+  $dc up -d --remove-orphans
+else
+  $dc up -d --build --remove-orphans
+fi
 $dc ps
 rm -rf "$src"

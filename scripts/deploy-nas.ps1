@@ -1,6 +1,10 @@
 # Copies the committed app to a Synology NAS over SSH and (re)starts it there.
 # Usage: .\scripts\deploy-nas.ps1 -Target admin@192.168.1.10 [-Port 22] [-Dir /volume2/Apps/MyRecipes]
 # The NAS keeps its own .env (made from .env.example on the first run) and its database.
+#
+# The app itself comes from the image GitHub publishes on every push to main, and the NAS installs
+# new images by itself. So this script is only needed once, and again after compose.yml changes.
+# Push first: the NAS runs the newest published image, not the code on this computer.
 param(
   [Parameter(Mandatory)] [string] $Target,
   [int] $Port = 22,
@@ -22,7 +26,12 @@ try {
   if ($LASTEXITCODE) { throw 'Copying to the NAS failed.' }
 } finally { Remove-Item $archive }
 
-Write-Host "Installing in $Dir (sudo asks for your DSM password) ..."
-ssh -t -p $Port $Target "sudo sh $staging/scripts/nas-install.sh '$Dir'"
+# ghcr.io/<owner>/<repo>, from the GitHub address this repository pushes to.
+$origin = git remote get-url origin
+if ($origin -notmatch 'github\.com[:/]([^/]+/[^/]+?)(\.git)?$') { throw "origin isn't a GitHub repository: $origin" }
+$image = "ghcr.io/$($Matches[1].ToLower()):latest"
+
+Write-Host "Installing in $Dir, running $image (sudo asks for your DSM password) ..."
+ssh -t -p $Port $Target "sudo sh $staging/scripts/nas-install.sh '$Dir' '$image'"
 if ($LASTEXITCODE) { throw 'Starting the app on the NAS failed.' }
 Write-Host 'Done. The app listens on port 8080 of the NAS (localhost only); point the DSM reverse proxy at it.'
