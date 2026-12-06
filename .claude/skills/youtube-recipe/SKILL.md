@@ -84,7 +84,7 @@ Write a JSON file to the scratchpad directory, never in the repository. Ingredie
 ```
 
 Rules:
-- `category` is exactly one of: chicken, beef, pork, fish, otherMeat, vegetarian, vegan, soup, salad, pasta, sideDish, baking, dessert, drink, other.
+- `category` is exactly one of: chicken, beef, pork, fish, otherMeat, vegetarian, vegan, soup, salad, pasta, sideDish, sauce, baking, dessert, drink, other. Use `sauce` for sauces, dips and dressings.
 - `meals` uses breakfast, lunch, dinner and snack (the "Suitable for" filter).
 - `tags`: 2–5 short lower-case words, such as cuisine, method or main ingredient. No category names.
 - `servings`: the number the video gives. If it gives none, estimate from the amounts and tell the user.
@@ -100,6 +100,18 @@ Rules:
 - **Steps:** short and in your own words, in the order they're cooked. Each step is one action or a closely related group, with times and temperatures. Write amounts in steps with their units ("add 250 ml stock"), so the app scales them with the portions. Don't copy the description or transcript word for word.
 - Write everything in the language from step 0. In Czech, use Czech units and food names, such as "1 lžička soli", "2 lžíce oleje", "1 hrnek mouky" or "3 stroužky česneku". The app's parser understands them.
 - When translating, convert spoken US units the same way: "a cup of flour" becomes "1 hrnek hladké mouky". Don't translate the amounts into grams yourself; the app converts them.
+
+**A dish with a sauce:** when the recipe has a sauce, dip or dressing part (a heading such as
+"Omáčka:"), also write a second file for the sauce alone, so the user finds it under the sauces
+category. Keep the dish's file whole, sauce included. The sauce's file:
+- `title`: the sauce's own name, naming the dish it's for, such as "Omáčka z cottage a gochujangu (ke kuřeti s rýží)".
+- `category`: `sauce`; `meals`: the dish's meals; `tags`: as for any recipe.
+- `servings`: the dish's, so each portion matches; `minutes`: the time to make the sauce alone.
+- `sourceUrl` and `image`: the dish's. The app allows one sauce besides the dish for each link.
+- `ingredients`: the sauce's ingredients, without the heading; `steps`: only those for the sauce.
+
+Link its foods (step 4) and check and save it (step 5) after the dish, and give both links in the
+report. A filling, topping, frosting or dumplings isn't a sauce: keep it in the dish only.
 
 ## 4. Link foods, so the recipe counts calories
 

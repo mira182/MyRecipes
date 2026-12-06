@@ -190,6 +190,16 @@ describe('API', () => {
     expect((await call('POST', '/api/import', { recipe: file })).body).toMatchObject({ error: 'exists', path })
     expect((await call('POST', '/api/import', { recipe: { ...file, title: 'Keyed rice 2' }, replace: true })).body.saved)
       .toEqual({ path, updated: true })
+    // The dish's sauce, saved as a recipe of its own, can come from the same link, once.
+    const sauce = { ...file, title: 'Rice sauce', category: 'sauce' }
+    const sauceRun = await call('POST', '/api/import', { recipe: sauce })
+    expect(sauceRun.body.saved).toMatchObject({ updated: false })
+    expect(sauceRun.body.saved.path).not.toBe(path)
+    expect((await call('POST', '/api/import', { recipe: sauce })).body).toMatchObject({ error: 'exists', path: sauceRun.body.saved.path })
+    await anna.call('DELETE', `/api${sauceRun.body.saved.path}`)
+    // A recipe moved into sauces keeps its title, so it's still the same recipe.
+    expect((await call('POST', '/api/import', { recipe: { ...file, title: 'Keyed rice 2', category: 'sauce' }, replace: true })).body.saved)
+      .toEqual({ path, updated: true })
     const invalid = await call('POST', '/api/import', { recipe: { ...file, category: 'nonsense' } })
     expect(invalid.status).toBe(400)
     expect(invalid.body.message).toContain('not valid')

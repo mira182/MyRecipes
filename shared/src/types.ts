@@ -6,7 +6,7 @@ export type Unit = (typeof UNITS)[number]
 
 export const CATEGORIES = [
   'chicken', 'beef', 'pork', 'fish', 'otherMeat', 'vegetarian', 'vegan', 'soup',
-  'salad', 'pasta', 'sideDish', 'baking', 'dessert', 'drink', 'other',
+  'salad', 'pasta', 'sideDish', 'sauce', 'baking', 'dessert', 'drink', 'other',
 ] as const
 export type Category = (typeof CATEGORIES)[number]
 

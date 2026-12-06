@@ -11,7 +11,7 @@
   "categories": {
     "chicken": "Kuřecí", "beef": "Hovězí", "pork": "Vepřové", "fish": "Ryby a mořské plody", "otherMeat": "Ostatní maso",
     "vegetarian": "Vegetariánské", "vegan": "Veganské", "soup": "Polévky", "salad": "Saláty", "pasta": "Těstoviny",
-    "sideDish": "Přílohy", "baking": "Pečení", "dessert": "Dezerty", "drink": "Nápoje", "other": "Ostatní"
+    "sideDish": "Přílohy", "sauce": "Omáčky a dipy", "baking": "Pečení", "dessert": "Dezerty", "drink": "Nápoje", "other": "Ostatní"
   },
   "meals": { "breakfast": "Snídaně", "lunch": "Oběd", "dinner": "Večeře", "snack": "Svačina" },
   "auth": {

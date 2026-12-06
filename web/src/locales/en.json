@@ -11,7 +11,7 @@
   "categories": {
     "chicken": "Chicken", "beef": "Beef", "pork": "Pork", "fish": "Fish and seafood", "otherMeat": "Other meat",
     "vegetarian": "Vegetarian", "vegan": "Vegan", "soup": "Soup", "salad": "Salad", "pasta": "Pasta",
-    "sideDish": "Side dish", "baking": "Baking", "dessert": "Dessert", "drink": "Drink", "other": "Other"
+    "sideDish": "Side dish", "sauce": "Sauces and dips", "baking": "Baking", "dessert": "Dessert", "drink": "Drink", "other": "Other"
   },
   "meals": { "breakfast": "Breakfast", "lunch": "Lunch", "dinner": "Dinner", "snack": "Snack" },
   "auth": {

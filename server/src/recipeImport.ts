@@ -101,8 +101,12 @@ export async function importRecipe(user: ImportUser, value: unknown, options: { 
   }
   if (options.dryRun) return { lines }
 
+  // A dish's sauce is also saved as a recipe of its own, from the same link, so a link can have one
+  // sauce and one other recipe. The same title is the same recipe, even if it moved to or from sauces.
   const existing: string | undefined = input.sourceUrl ? (await pool.query(
-    'select id from recipes where owner_id = $1 and source_url = $2 limit 1', [user.id, input.sourceUrl])).rows[0]?.id : undefined
+    `select id from recipes where owner_id = $1 and source_url = $2 and ((category = 'sauce') = $3 or title = $4)
+     order by (title = $4) desc limit 1`,
+    [user.id, input.sourceUrl, input.category === 'sauce', input.title])).rows[0]?.id : undefined
   if (existing && !options.replace) throw new AlreadyImported(`/recipes/${existing}`)
   const recipe = await saveRecipe(user.id, input, existing ?? null)
   const result: ImportResult = { lines, saved: { path: `/recipes/${recipe.id}`, updated: Boolean(existing) } }
