@@ -227,9 +227,12 @@ function RecipeForm({ recipe, foods, canShare, allRecipes }: {
           </Field>
           <div><button type="button" disabled={!pasted.trim()} onClick={addPasted}>{t('form.convert')}</button></div>
           {converted > 0 && <p className="notice small" role="status">{t('form.converted', { count: converted })} {t('form.convertedHint')}</p>}
-          <ul className="lines">
+          {nutrition.missing.length > 0 && (
+            <p className="notice small" role="status">{t('form.missingCalories', { count: nutrition.missing.length })}</p>
+          )}
+          <ul className="ingredients">
             {items.map((item) => isHeading(item) ? (
-              <li className="row" key={item.key}>
+              <li className="row heading" key={item.key}>
                 <input className="grow section-input" aria-label={t('form.section')} placeholder={t('form.sectionPlaceholder')}
                   maxLength={100} value={item.heading} onChange={(e) => update(item.key, { heading: e.target.value })} />
                 <button type="button" className="danger icon" aria-label={t('common.removeItem', { name: item.heading || t('form.section') })}
@@ -296,7 +299,9 @@ function IngredientRow({ row, food, onChange, onRemove, onPick, onEditFood, sugg
   const { calorieFree } = useUser()
   const remember = useAction()
   const quantity = food ? amountInBasis(toStored(row), food) : null
-  const problem = !food || quantity !== null ? ''
+  // Why the ingredient's calories aren't counted, if they should be. A row with no name isn't saved, so it's no problem.
+  const problem = row.ignoreCalories || !row.name.trim() || quantity !== null ? ''
+    : !food ? 'needsFood'
     : !row.amount || !row.unit ? 'needsAmount' : row.unit === 'pc' && !food.pieceGrams ? 'needsPiece' : 'needsDensity'
 
   const key = (s: Suggestion) => ('food' in s ? `food:${s.food.id}` : `name:${s.name}`)
@@ -317,7 +322,7 @@ function IngredientRow({ row, food, onChange, onRemove, onPick, onEditFood, sugg
         : undefined,
     }))
   return (
-    <li className="stack-s">
+    <li className={problem ? 'stack-s problem' : 'stack-s'}>
       <div className="edit-row">
         <div className="wide name">
           <Combobox label={t('form.ingredientName')} placeholder={t('form.ingredientName')} maxLength={200}
@@ -365,10 +370,10 @@ function IngredientRow({ row, food, onChange, onRemove, onPick, onEditFood, sugg
           )}
         </div>
       </div>
-      {!row.ignoreCalories && food && problem && (
+      {problem && (
         <div className="notice small row between">
           {t(`form.${problem}`)}
-          {problem !== 'needsAmount' && <button type="button" onClick={() => onEditFood(food)}>{t('food.edit')}</button>}
+          {food && problem !== 'needsAmount' && <button type="button" onClick={() => onEditFood(food)}>{t('food.edit')}</button>}
         </div>
       )}
     </li>

@@ -132,6 +132,11 @@ button[aria-pressed='true'] { background: var(--color-primary); color: var(--col
 .steps li { padding: 0.35rem 0 0.35rem 0.3rem; white-space: pre-line; }
 .steps li::marker { color: var(--color-primary); font-weight: 700; }
 /* Phones: name / amount + unit / note + remove. Wider screens: everything on one line, remove last. */
+/* The recipe form's ingredients: each in its own box, marked when its calories aren't counted. */
+.ingredients { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.ingredients > li { padding: 0.7rem; background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 8px; }
+.ingredients > li.heading { padding: 0.6rem 0 0; background: none; border: 0; }
+.ingredients > li.problem { border-color: var(--color-warning); border-left-width: 6px; }
 .edit-row { display: grid; gap: 0.5rem; grid-template-columns: 1fr 1fr auto; align-items: center; }
 .edit-row > .name { grid-column: 1 / -1; }
 .edit-row > .note { grid-column: 1 / 3; }

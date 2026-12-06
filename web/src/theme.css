@@ -22,6 +22,7 @@
   --color-danger: #ef5350;
   --color-warning-bg: #ffe9d6;
   --color-warning-text: #663000;
+  --color-warning: #d9700f;
   --color-shadow: rgb(0 0 0 / 18%);
   --color-backdrop: rgb(0 0 0 / 50%);
   --radius: 8px;
@@ -45,6 +46,7 @@
   --color-danger: #ef5350;
   --color-warning-bg: #4a2c12;
   --color-warning-text: #ffd9b5;
+  --color-warning: #f0a050;
   --color-shadow: rgb(0 0 0 / 50%);
   --color-backdrop: rgb(0 0 0 / 65%);
 }
