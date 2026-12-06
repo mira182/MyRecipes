@@ -1,12 +1,18 @@
 // The import key and the import API that /youtube-recipe uses through scripts/import.ts.
-// A key can only add, check and replace recipes in its own account, and read the account's language.
+// A key can only add, check and replace recipes in its own account, read the account's language,
+// and list, look up and add foods, so recipes count calories.
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { limited } from './accounts.ts'
 import { pool } from './db.ts'
 import { HttpError } from './http.ts'
-import { AlreadyImported, importRecipe, invalidMessage, type ImportUser } from './recipeImport.ts'
+import { searchFoods } from './foodSearch.ts'
+import { AlreadyImported, importRecipe, invalidMessage, UnknownFood, type ImportUser } from './recipeImport.ts'
+import { createFood, foodSearchLimit, listFoods, searchQuery } from './recipes.ts'
 import { hashToken, newToken } from './security.ts'
+
+// Keys are 256 bits and can't be guessed, so the limit only stops runaway scripts. Importing one
+// recipe can take a dozen calls: checking it, saving it and adding its foods.
+const limited = { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }
 
 const options = z.object({ recipe: z.unknown(), dryRun: z.boolean().default(false), replace: z.boolean().default(false) })
 
@@ -54,8 +60,16 @@ export function importRoutes(app: FastifyInstance) {
       return await importRecipe(user, body.data.recipe, body.data)
     } catch (err) {
       if (err instanceof z.ZodError) return reply.code(400).send({ error: 'invalid', message: invalidMessage(err) })
+      if (err instanceof UnknownFood) return reply.code(400).send({ error: 'invalid', message: err.message })
       if (err instanceof AlreadyImported) return reply.code(409).send({ error: 'exists', message: err.message, path: err.path })
       throw err
     }
   })
+
+  app.get('/api/import/foods', limited, async (req) => listFoods((await userForKey(req)).id))
+  app.get('/api/import/food-search', foodSearchLimit, async (req) => {
+    await userForKey(req)
+    return searchFoods(...searchQuery(req.query))
+  })
+  app.post('/api/import/foods', limited, async (req) => createFood((await userForKey(req)).id, req.body))
 }

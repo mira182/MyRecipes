@@ -128,7 +128,7 @@ describe('API', () => {
     // Several accounts exist, so the email is needed.
     expect(run([], file).stderr).toContain('--email')
     expect(run(['--email', 'nobody@example.com'], file).status).toBe(1)
-    expect(run(['--email', 'anna@example.com', '--dry-run'], file).stdout).toContain('[linked food]')
+    expect(run(['--email', 'anna@example.com', '--dry-run'], file).stdout).toContain('[food: Rice]')
     expect((await pool.query(`select 1 from recipes where title = 'Imported rice'`)).rowCount).toBe(0)
 
     const saved = run(['--email', 'ANNA@example.com'], file)
@@ -181,7 +181,7 @@ describe('API', () => {
 
     const dry = await call('POST', '/api/import', { recipe: file, dryRun: true })
     expect(dry.body.saved).toBeUndefined()
-    expect(dry.body.lines.join('\n')).toContain('[linked food]')
+    expect(dry.body.lines.join('\n')).toContain('200 g rice [food: Rice]')
     const saved = await call('POST', '/api/import', { recipe: file })
     expect(saved.body.saved).toMatchObject({ updated: false })
     const path = saved.body.saved.path as string
@@ -193,6 +193,31 @@ describe('API', () => {
     const invalid = await call('POST', '/api/import', { recipe: { ...file, category: 'nonsense' } })
     expect(invalid.status).toBe(400)
     expect(invalid.body.message).toContain('not valid')
+
+    // Foods, so imported recipes count calories.
+    expect((await call('GET', '/api/import/foods')).body.map((f: { name: string }) => f.name)).toContain('Rice')
+    expect((await call('GET', '/api/import/food-search?source=usda&q=rice')).body).toEqual({ error: 'usdaKeyMissing' })
+    expect((await call('GET', '/api/import/food-search?source=usda&q=x')).status).toBe(400)
+    expect((await call('POST', '/api/import/foods', { ...food(), kcal: -1 })).status).toBe(400)
+    const water = (await call('POST', '/api/import/foods',
+      food({ name: 'Minerální voda', basis: 'ml', kcal: 0, source: 'usda', sourceId: '123' }))).body
+    expect(water).toMatchObject({ name: 'Minerální voda', basis: 'ml', source: 'usda' })
+    const linked = {
+      ...file, sourceUrl: 'https://www.youtube.com/watch?v=keyedkeyed2',
+      ingredients: ['200 g rice', { line: '1/2 cup mineral water', foodId: water.id }],
+    }
+    const linkedRun = await call('POST', '/api/import', { recipe: linked })
+    expect(linkedRun.body.lines.join('\n')).toContain('118 ml mineral water [converted] [food: Minerální voda]')
+    const stored = (await anna.call('GET', '/api/recipes')).body.find((r: { id: string }) => linkedRun.body.saved.path.endsWith(r.id))
+    expect(stored.ingredients.map((i: { foodId: string }) => i.foodId)).toEqual([foodId, water.id])
+    const bens = (await ben.call('POST', '/api/foods', food({ name: 'Ben rice' }))).body.id
+    const foreign = await call('POST', '/api/import',
+      { recipe: { ...linked, ingredients: [{ line: '200 g rice', foodId: bens }] }, dryRun: true })
+    expect(foreign.status).toBe(400)
+    expect(foreign.body.message).toContain('isn\'t one of this account\'s saved foods')
+    await ben.call('DELETE', `/api/foods/${bens}`)
+    expect((await call('GET', '/api/foods')).status).toBe(401) // The key can't use the app's own food routes.
+    await anna.call('DELETE', `/api${linkedRun.body.saved.path}`)
 
     expect((await anna.call('DELETE', '/api/me/import-key')).status).toBe(200)
     expect((await call('POST', '/api/import', { recipe: file, dryRun: true })).status).toBe(401)

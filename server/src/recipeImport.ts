@@ -1,5 +1,6 @@
 // Turns a recipe file, as written by the /youtube-recipe command, into a saved recipe.
 // Used by the import API (with an import key) and by importRecipe.ts (on the server itself).
+// An ingredient can be a line, or { "line": …, "foodId": … } to link one of the account's saved foods.
 //
 // The file has the same fields as the recipe form, but ingredients are written as lines such as
 // "1/4 tsp garlic powder" or "salt, to taste". They are converted the same way as text pasted into
@@ -13,7 +14,10 @@ import { recipeInput, saveRecipe } from './recipes.ts'
 export const recipeFile = z.object({
   title: z.string(), category: z.string(), meals: z.array(z.string()).default([]), tags: z.array(z.string()).default([]),
   servings: z.number(), minutes: z.number().int().nullable().default(null), sourceUrl: z.string().nullable().default(null),
-  steps: z.array(z.string()), ingredients: z.array(z.string()).min(1), shared: z.boolean().default(false),
+  steps: z.array(z.string()),
+  // A line, or a line with one of the account's saved foods, which gives it calories.
+  ingredients: z.array(z.union([z.string(), z.object({ line: z.string(), foodId: z.uuid() })])).min(1),
+  shared: z.boolean().default(false),
   image: z.string().nullable().default(null),
 })
 // Only YouTube's image server, so the file can't make the server fetch other addresses.
@@ -37,6 +41,13 @@ export class AlreadyImported extends Error {
   }
 }
 
+/** An ingredient's foodId isn't one of the account's saved foods. */
+export class UnknownFood extends Error {
+  constructor(ingredient: string) {
+    super(`The food linked to "${ingredient}" isn't one of this account's saved foods.`)
+  }
+}
+
 /** Explains a ZodError from `importRecipe` in a few readable lines. */
 export const invalidMessage = (err: z.ZodError) => `The recipe is not valid:\n${z.prettifyError(err)}`
 
@@ -55,19 +66,29 @@ export async function importRecipe(user: ImportUser, value: unknown, options: { 
   const draft = recipeFile.parse(value)
   const { rows: foods } = await pool.query('select id, name from foods where user_id = $1', [user.id])
 
-  const parsed = draft.ingredients.filter((l) => !l.trim().endsWith(':')).flatMap((l) => parseIngredient(l) ?? [])
+  const parsed = draft.ingredients
+    .map((entry) => typeof entry === 'string' ? { line: entry, foodId: null } : entry)
+    .filter((entry) => !entry.line.trim().endsWith(':'))
+    .flatMap(({ line, foodId }) => {
+      const p = parseIngredient(line)
+      return p ? [{ ...p, foodId }] : []
+    })
+  for (const p of parsed) {
+    if (p.foodId && !foods.some((f) => f.id === p.foodId)) throw new UnknownFood(p.name)
+  }
   const input: RecipeInput = recipeInput.parse({
     ...draft,
     ingredients: parsed.map(({ converted: _, ...p }) => ({
-      ...p, foodId: foods.find((f) => normalize(f.name) === normalize(p.name))?.id ?? null,
+      ...p, foodId: p.foodId ?? foods.find((f) => normalize(f.name) === normalize(p.name))?.id ?? null,
     })),
   })
 
   const lines = [`${input.title} — ${input.servings} portions, ${input.category}, for ${user.email} (language: ${user.language ?? 'not set'})`]
   for (const [n, p] of parsed.entries()) {
     const i = input.ingredients[n]!
+    const food = foods.find((f) => f.id === i.foodId)
     lines.push(`  ${i.amount ?? ''} ${i.unit ?? ''} ${i.name}${i.note ? `, ${i.note}` : ''}`.replace(/ {2,}/g, ' ') +
-      [p.converted && ' [converted]', i.foodId && ' [linked food]', i.ignoreCalories && ' [no calories]'].filter(Boolean).join(''))
+      [p.converted && ' [converted]', food && ` [food: ${food.name}]`, i.ignoreCalories && ' [no calories]'].filter(Boolean).join(''))
   }
   if (options.dryRun) return { lines }
 

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify'
-import { CATEGORIES, FOOD_CATEGORIES, FOOD_SOURCES, MEALS, UNITS, normalize, type Recipe, type RecipeInput } from '@myrecipes/shared'
+import { CATEGORIES, FOOD_CATEGORIES, FOOD_SOURCES, MEALS, UNITS, normalize, type Food, type Recipe, type RecipeInput } from '@myrecipes/shared'
 import { z } from 'zod'
 import { pool, transaction, type Db } from './db.ts'
 import { searchFoods } from './foodSearch.ts'
@@ -10,7 +10,7 @@ const text = (max: number) => z.string().trim().min(1).max(max)
 const positive = (max: number) => z.number().positive().max(max)
 const macro = z.number().min(0).max(100).nullable()
 
-const foodInput = z.object({
+export const foodInput = z.object({
   name: text(200), basis: z.enum(['g', 'ml']), kcal: z.number().min(0).max(1000),
   protein: macro, carbs: macro, fat: macro,
   density: positive(25).nullable(), pieceGrams: positive(50000).nullable(),
@@ -95,6 +95,33 @@ export async function saveRecipe(userId: string, input: RecipeInput, id: string 
   })
 }
 
+const FOOD_COLUMNS = ['name', 'basis', 'kcal', 'protein', 'carbs', 'fat', 'density', 'piece_grams', 'source', 'source_id', 'category']
+const foodValues = (body: unknown) => {
+  const f = parse(foodInput, body)
+  return [f.name, f.basis, f.kcal, f.protein, f.carbs, f.fat, f.density, f.pieceGrams, f.source, f.sourceId, f.category]
+}
+
+export const foodSearchLimit = { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }
+/** Throws HttpError 400 unless the query has a valid source and at least 2 characters. */
+export function searchQuery(query: unknown): ['usda' | 'off', string] {
+  const q = parse(z.object({ source: z.enum(['usda', 'off']), q: text(100).pipe(z.string().min(2)) }), query)
+  return [q.source, q.q]
+}
+
+export async function listFoods(userId: string): Promise<Food[]> {
+  const { rows } = await pool.query(
+    `select json_build_object(${FOOD('f')}) as food from foods f where user_id = $1 order by lower(name), id`, [userId])
+  return rows.map((r) => r.food)
+}
+
+/** Throws HttpError 400 if the food isn't valid. */
+export async function createFood(userId: string, body: unknown): Promise<Food> {
+  const { rows } = await pool.query(
+    `insert into foods as f (user_id, ${FOOD_COLUMNS.join(', ')}) values ($1, ${FOOD_COLUMNS.map((_, i) => `$${i + 2}`).join(', ')})
+     returning json_build_object(${FOOD('f')}) as food`, [userId, ...foodValues(body)])
+  return rows[0].food
+}
+
 export function recipeRoutes(app: FastifyInstance) {
   app.get('/api/recipes', (req) => visibleRecipes(pool, req.user.id))
   app.post('/api/recipes', (req) => saveRecipe(req.user.id, parse(recipeInput, req.body), null))
@@ -104,25 +131,11 @@ export function recipeRoutes(app: FastifyInstance) {
     return { ok: true }
   })
 
-  const COLUMNS = ['name', 'basis', 'kcal', 'protein', 'carbs', 'fat', 'density', 'piece_grams', 'source', 'source_id', 'category']
-  const foodValues = (body: unknown) => {
-    const f = parse(foodInput, body)
-    return [f.name, f.basis, f.kcal, f.protein, f.carbs, f.fat, f.density, f.pieceGrams, f.source, f.sourceId, f.category]
-  }
-  app.get('/api/foods', async (req) => {
-    const { rows } = await pool.query(
-      `select json_build_object(${FOOD('f')}) as food from foods f where user_id = $1 order by lower(name), id`, [req.user.id])
-    return rows.map((r) => r.food)
-  })
-  app.post('/api/foods', async (req) => {
-    const { rows } = await pool.query(
-      `insert into foods as f (user_id, ${COLUMNS.join(', ')}) values ($1, ${COLUMNS.map((_, i) => `$${i + 2}`).join(', ')})
-       returning json_build_object(${FOOD('f')}) as food`, [req.user.id, ...foodValues(req.body)])
-    return rows[0].food
-  })
+  app.get('/api/foods', (req) => listFoods(req.user.id))
+  app.post('/api/foods', (req) => createFood(req.user.id, req.body))
   app.put('/api/foods/:id', async (req) => {
     const result = await pool.query(
-      `update foods f set ${COLUMNS.map((c, i) => `${c} = $${i + 3}`).join(', ')} where user_id = $1 and id = $2
+      `update foods f set ${FOOD_COLUMNS.map((c, i) => `${c} = $${i + 3}`).join(', ')} where user_id = $1 and id = $2
        returning json_build_object(${FOOD('f')}) as food`, [req.user.id, idFrom(req.params), ...foodValues(req.body)])
     mustAffect(result)
     return result.rows[0].food
@@ -138,8 +151,5 @@ export function recipeRoutes(app: FastifyInstance) {
     return { ok: true }
   })
 
-  app.get('/api/food-search', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, (req) => {
-    const q = parse(z.object({ source: z.enum(['usda', 'off']), q: text(100).pipe(z.string().min(2)) }), req.query)
-    return searchFoods(q.source, q.q)
-  })
+  app.get('/api/food-search', foodSearchLimit, (req) => searchFoods(...searchQuery(req.query)))
 }
