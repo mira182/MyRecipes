@@ -133,6 +133,21 @@ category. Keep the dish's file whole, sauce included. The sauce's file:
 Link its foods (step 4) and check and save it (step 5) after the dish, and give both links in the
 report. A filling, topping, frosting or dumplings isn't a sauce: keep it in the dish only.
 
+**A video with several recipes:** when one video makes several separate dishes (such as "5 easy
+desserts"), write one file per dish, each with its own title, category, servings, minutes and
+picture. The app keeps one dish and one sauce per link, so give each dish its own link: the `url`
+from step 1 with `&t=<seconds>s` added, at the moment that dish starts, such as
+`https://www.youtube.com/watch?v=abc123&t=95s`. The recipe's video link then opens at that dish. Take
+the time from the video's chapters, which this lists with `javascript_tool` on the video's page:
+```js
+[...new Set([...document.querySelectorAll('ytd-macro-markers-list-item-renderer')]
+  .map(e => [...new Set(e.innerText.split(/\s{2,}|\n/).map(s => s.trim()).filter(Boolean))].join(' ')))]
+```
+It returns lines such as `"Brownies 4:01"`; 4:01 is `&t=241s`.
+Without chapters, use the time of the transcript line where the cook starts that dish (shown above
+the line in the transcript panel). A sauce for one of these dishes uses its dish's link. Link the
+foods and save each file as usual, and give every link in the report.
+
 ## 4. Link foods, so the recipe counts calories
 
 An ingredient counts calories only when it's linked to one of the account's saved foods. Skip this
