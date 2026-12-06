@@ -39,7 +39,7 @@
   "recipe": {
     "back": "Recipes", "category": "Category", "servings": "Portions", "fewer": "Fewer portions", "more": "More portions",
     "minutesValue": "{{value}} min", "ingredients": "Ingredients", "steps": "Steps", "noSteps": "No steps added.",
-    "openSource": "Original recipe", "sharedLabel": "Shared", "toShopping": "Add to shopping list", "toPlan": "Add to plan",
+    "openSource": "Original recipe", "openVideo": "Watch on YouTube", "sharedLabel": "Shared", "toShopping": "Add to shopping list", "toPlan": "Add to plan",
     "addedToShopping": "Added to the shopping list.",
     "deleteQuestion": "Delete this recipe? It will also disappear from meal plans. This can't be undone.",
     "scaledHint": "Amounts in bold have been adjusted for the number of portions you chose."

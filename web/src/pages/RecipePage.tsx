@@ -61,6 +61,11 @@ function RecipeDetail({ recipe }: { recipe: Recipe }) {
           ].join(' · ')}
         </p>
         {recipe.tags.length > 0 && <div className="row">{recipe.tags.map((tag) => <span className="chip" key={tag}>{tag}</span>)}</div>}
+        {recipe.sourceUrl && (
+          <a href={recipe.sourceUrl} target="_blank" rel="noreferrer">
+            {isYouTube(recipe.sourceUrl) ? `▶ ${t('recipe.openVideo')}` : t('recipe.openSource')}
+          </a>
+        )}
       </div>
 
       <section className="panel">
@@ -112,13 +117,20 @@ function RecipeDetail({ recipe }: { recipe: Recipe }) {
           {recipe.steps.length
             ? <ol className="steps">{recipe.steps.map((s, i) => <li key={i}><Scaled text={s} factor={factor} /></li>)}</ol>
             : <p className="muted">{t('recipe.noSteps')}</p>}
-          {recipe.sourceUrl && <a href={recipe.sourceUrl} target="_blank" rel="noreferrer">{t('recipe.openSource')}</a>}
         </section>
       </div>
       {adjustedText && <p className="small muted">{t('recipe.scaledHint')}</p>}
       {planning && <PlanDialog recipeId={recipe.id} onClose={() => setPlanning(false)} />}
     </article>
   )
+}
+
+function isYouTube(url: string): boolean {
+  try {
+    return /(^|\.)(youtube\.com|youtu\.be)$/.test(new URL(url).hostname)
+  } catch {
+    return false
+  }
 }
 
 /** Text with its metric amounts adjusted for the chosen portions. Changed amounts are bold. */

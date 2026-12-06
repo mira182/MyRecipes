@@ -41,7 +41,7 @@
   "recipe": {
     "back": "Recepty", "category": "Kategorie", "servings": "Porce", "fewer": "Méně porcí", "more": "Více porcí",
     "minutesValue": "{{value}} min", "ingredients": "Ingredience", "steps": "Postup", "noSteps": "Postup není vyplněný.",
-    "openSource": "Původní recept", "sharedLabel": "Sdílený", "toShopping": "Přidat na nákupní seznam", "toPlan": "Přidat do plánu",
+    "openSource": "Původní recept", "openVideo": "Video na YouTube", "sharedLabel": "Sdílený", "toShopping": "Přidat na nákupní seznam", "toPlan": "Přidat do plánu",
     "addedToShopping": "Přidáno na nákupní seznam.",
     "deleteQuestion": "Smazat tento recept? Zmizí také z jídelníčků. Tuto akci nelze vrátit zpět.",
     "scaledHint": "Tučně zvýrazněná množství jsou přepočítaná na zvolený počet porcí."
