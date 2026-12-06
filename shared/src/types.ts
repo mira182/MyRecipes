@@ -92,6 +92,8 @@ export interface User {
   id: string; email: string; name: string; calorieGoal: number
   /** The language last chosen in Settings, so tools such as /youtube-recipe can use it. Null until then. */
   language: LanguageCode | null
+  /** Foods the user added in Settings, whose calories are never counted, such as "cibulový prášek". */
+  calorieFree: string[]
 }
 export interface Household {
   id: string

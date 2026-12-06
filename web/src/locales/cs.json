@@ -67,7 +67,7 @@
     "converted_other": "Na gramy nebo z amerických jednotek bylo převedeno {{count}} ingrediencí.",
     "convertedHint": "Zkontrolujte prosím množství. Lžíce, lžičky a hrnky suchých potravin, jako je mouka, cukr nebo koření, se převádějí na přibližnou hmotnost. Tekutiny a potraviny bez známé hmotnosti zůstávají v mililitrech. „oz“ se bere jako hmotnost.",
     "addIngredient": "Přidat ingredienci", "addSection": "Přidat oddíl", "section": "Název oddílu", "sectionPlaceholder": "Název oddílu, například Omáčka", "sectionHint": "Oddíly seskupují ingredience jedné části receptu, například omáčky nebo knedlíků. Každá ingredience patří do oddílu nad ní. Při vkládání začíná oddíl řádek zakončený dvojtečkou, například „Omáčka:“.","ingredientName": "Ingredience", "amount": "Množství", "unit": "Jednotka", "note": "Poznámka (nepovinná)",
-    "linkFood": "Najít kalorie", "changeFood": "Změnit potravinu", "ignore": "Nepočítat kalorie",
+    "linkFood": "Najít kalorie", "changeFood": "Změnit potravinu", "ignore": "Nepočítat kalorie", "ignoreAlways": "Nepočítat nikdy",
     "needsAmount": "Aby se kalorie započítaly, zadejte množství.",
     "needsPiece": "Aby se kalorie započítaly, zadejte hmotnost jednoho kusu.",
     "needsDensity": "Pro převod mezi ml a g zadejte, kolik gramů váží 1 ml.",
@@ -135,6 +135,11 @@
     "passwordHint": "Ostatní zařízení budou odhlášena.", "sources": "Údaje o potravinách",
     "sourcesText": "Údaje o balených potravinách pocházejí od přispěvatelů Open Food Facts a jsou dostupné pod licencí ODbL. Údaje o základních potravinách pocházejí z USDA FoodData Central.",
     "logout": "Odhlásit se"
+  },
+  "calorieFree": {
+    "title": "Potraviny bez kalorií",
+    "text": "Kalorie těchto potravin se nikdy nezapočítají, stejně jako u soli, vody a koření. Platí pro nové ingredience i pro ty ve vašich receptech, které nemají propojenou potravinu. Stačí napsat základní tvar, třeba „cibulový prášek“; najde se i „cibulového prášku“.",
+    "name": "Potravina bez kalorií", "placeholder": "Např. cibulový prášek", "add": "Přidat"
   },
   "importKey": {
     "title": "Klíč pro import",

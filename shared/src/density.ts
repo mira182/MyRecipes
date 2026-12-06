@@ -34,8 +34,8 @@ const DENSITIES: [number, string[]][] = [
   [1.01, ['vinegar', 'ocet']],
   // Dried spices and small baking ingredients, usually measured in spoons. Typical
   // weights per level spoon, so treat them as approximate.
-  [0.62, ['garlic powder', 'granulated garlic', 'cesnek', 'cesneku', 'cesnekovy prasek', 'granulovany cesnek']],
-  [0.48, ['onion powder', 'cibulovy prasek', 'cibule', 'cibule susena']],
+  [0.62, ['garlic powder', 'granulated garlic', 'cesnek', 'cesneku', 'cesnekovy prasek', 'cesnekoveho prasku', 'granulovany cesnek']],
+  [0.48, ['onion powder', 'cibulovy prasek', 'cibuloveho prasku', 'cibule', 'cibule susena']],
   [0.46, ['paprika', 'smoked paprika', 'sweet paprika', 'papriky', 'paprika sladka', 'sladka paprika', 'uzena paprika', 'sladke papriky']],
   [0.53, ['cinnamon', 'skorice', 'skorici']],
   [0.42, ['cumin', 'kmin', 'kminu', 'rimsky kmin', 'rimskeho kminu']],
@@ -80,7 +80,8 @@ const SPICES = new Set([
   'dill', 'parsley', 'parsley flakes', 'bay leaf', 'bay leaves', 'cloves', 'allspice', 'coriander', 'caraway',
   'caraway seeds', 'fennel seeds', 'cardamom', 'star anise', 'vanilla', 'vanilla extract', 'italian seasoning',
   'herbes de provence', 'spices', 'seasoning',
-  'cesnekovy prasek', 'granulovany cesnek', 'cibulovy prasek', 'paprika sladka', 'sladka paprika', 'paprika paliva',
+  'cesnekovy prasek', 'cesnekoveho prasku', 'granulovany cesnek', 'cibulovy prasek', 'cibuloveho prasku',
+  'paprika sladka', 'sladka paprika', 'paprika paliva',
   'paliva paprika', 'uzena paprika', 'sladke papriky', 'uzene papriky', 'skorice', 'skorici', 'kmin', 'kminu',
   'rimsky kmin', 'rimskeho kminu', 'pepr', 'pepre', 'cerny pepr', 'cerneho pepre', 'bily pepr', 'chilli', 'chili',
   'chilli vlocky', 'kajensky pepr', 'zazvor', 'zazvoru', 'kurkuma', 'kurkumy', 'muskatovy orisek', 'muskatoveho orisku',
@@ -98,10 +99,30 @@ const WHOLE_SPICES = new Set([
 ])
 
 /**
- * Water, salt and spices. Other things counted in pieces are never skipped, so
- * "2 papriky" (bell peppers) and "1 cibule" keep their calories.
+ * A rough stem, so Czech case endings, plurals and the dropped "e" compare equal:
+ * "cibulového prášku" and "cibulový prášek" both become "cibulov prask".
  */
-export function isCalorieFree(name: string, unit?: string | null, spoon = false): boolean {
+function stem(word: string): string {
+  const ending = /(eho|emu|ych|ymi|ami|ech|ach|ou|em|ym|es|a|e|i|o|u|y|s)$/.exec(word)
+  const base = ending && word.length - ending[0].length >= 3 ? word.slice(0, -ending[0].length) : word
+  return base.replace(/e([kc])$/, '$1')
+}
+const stems = (name: string) => coreName(name).split(' ').filter(Boolean).map(stem).join(' ')
+
+/** True when `name` is one of `foods` (the user's own list of foods without calories), in any case or number. */
+export function inCalorieFreeList(name: string, foods: readonly string[]): boolean {
+  if (!foods.length) return false
+  const target = stems(name)
+  return Boolean(target) && foods.some((food) => stems(food) === target)
+}
+
+/**
+ * Water, salt and spices, and anything on the user's own list (`extra`, from Settings).
+ * Other things counted in pieces are never skipped, so "2 papriky" (bell peppers)
+ * and "1 cibule" keep their calories.
+ */
+export function isCalorieFree(name: string, unit?: string | null, spoon = false, extra: readonly string[] = []): boolean {
+  if (inCalorieFreeList(name, extra)) return true
   const core = coreName(name)
   if (unit === 'pc') return WHOLE_SPICES.has(core)
   if (NO_CALORIES.has(core) || SPICES.has(core) || WHOLE_SPICES.has(core)) return true

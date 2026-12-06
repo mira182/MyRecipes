@@ -226,6 +226,25 @@ describe('API', () => {
     await anna.call('DELETE', `/api${path}`)
   })
 
+  it('keeps the user\'s own foods without calories, and leaves them out of existing recipes', async () => {
+    const ingredients = [
+      { name: 'cibulového prášku', amount: 5, unit: 'ml' as const, note: '', foodId: null, ignoreCalories: false, section: '' },
+      { name: 'cibule', amount: 1, unit: 'pc' as const, note: '', foodId: null, ignoreCalories: false, section: '' },
+    ]
+    const { id } = (await anna.call('POST', '/api/recipes', recipe({ title: 'Onion test', ingredients }))).body
+    const { id: bens } = (await ben.call('POST', '/api/recipes', recipe({ title: 'Ben onion', ingredients }))).body
+    const saved = await anna.call('PUT', '/api/me/calorie-free', { foods: ['Cibulový prášek', 'cibulovy prasek', 'bujón'] })
+    expect(saved.body.calorieFree).toEqual(['Cibulový prášek', 'bujón'])
+    expect((await anna.call('GET', '/api/me')).body.calorieFree).toEqual(['Cibulový prášek', 'bujón'])
+    const ignored = async (who: typeof anna, recipeId: string) => (await who.call('GET', '/api/recipes')).body
+      .find((r: { id: string }) => r.id === recipeId).ingredients.map((i: { ignoreCalories: boolean }) => i.ignoreCalories)
+    expect(await ignored(anna, id)).toEqual([true, false])
+    expect(await ignored(ben, bens)).toEqual([false, false]) // Only the user's own recipes.
+    expect((await anna.call('PUT', '/api/me/calorie-free', { foods: [''] })).status).toBe(400)
+    await anna.call('DELETE', `/api/recipes/${id}`)
+    await ben.call('DELETE', `/api/recipes/${bens}`)
+  })
+
   it('stores food categories', async () => {
     const saved = await anna.call('POST', '/api/foods', food({ name: 'Eidam', category: 'dairy' }))
     expect(saved.body.category).toBe('dairy')

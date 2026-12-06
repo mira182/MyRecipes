@@ -17,7 +17,7 @@ function option(name: string): string | undefined {
 }
 
 async function owner(email: string | undefined): Promise<ImportUser> {
-  const { rows } = await pool.query('select id, email, language from users where $1::text is null or email = $1',
+  const { rows } = await pool.query('select id, email, language, calorie_free as "calorieFree" from users where $1::text is null or email = $1',
     [email?.trim().toLowerCase() ?? null])
   if (rows.length === 1) return rows[0]
   throw new Error(email ? 'No account uses that email address.' : 'There are several accounts, so add --email.')

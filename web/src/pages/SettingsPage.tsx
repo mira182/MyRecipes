@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { MIN_PASSWORD_LENGTH, type Household } from '@myrecipes/shared'
-import { api, clearOfflineData, queryClient, useAction, useHousehold, useUser } from '../api.ts'
+import { MIN_PASSWORD_LENGTH, normalize, type Household } from '@myrecipes/shared'
+import { api, clearOfflineData, queryClient, saveCalorieFree, useAction, useHousehold, useUser } from '../api.ts'
 import { getTheme, LANGUAGES, setLanguage, setTheme, THEMES, type Language, type Theme } from '../settings.ts'
 import { ConfirmButton, ErrorText, Field, NumberInput, Pending } from '../ui.tsx'
 
@@ -45,6 +45,7 @@ export function SettingsPage() {
         {household.data === undefined ? <Pending query={household} />
           : household.data ? <HouseholdDetails household={household.data} /> : <NoHousehold />}
       </section>
+      <CalorieFree />
       <Password />
       <ImportKey />
       <section className="panel stack-s small">
@@ -121,6 +122,43 @@ function Password() {
       {saved && <p role="status">{t('common.saved')}</p>}
       <div><button disabled={action.busy || !form.current || !form.next}>{t('settings.password')}</button></div>
     </form>
+  )
+}
+
+function CalorieFree() {
+  const { t } = useTranslation()
+  const user = useUser()
+  const action = useAction()
+  const [name, setName] = useState('')
+  const save = (foods: string[]) => action.run(() => saveCalorieFree(foods), 'me', 'recipes')
+  async function add(e: FormEvent) {
+    e.preventDefault()
+    const food = name.trim()
+    if (!food) return
+    if (user.calorieFree.some((f) => normalize(f) === normalize(food)) || await save([...user.calorieFree, food])) setName('')
+  }
+  return (
+    <section className="panel stack">
+      <h2>{t('calorieFree.title')}</h2>
+      <p className="small">{t('calorieFree.text')}</p>
+      {user.calorieFree.length > 0 && (
+        <div className="row">
+          {user.calorieFree.map((food) => (
+            <span className="chip" key={food}>
+              {food}
+              <button type="button" aria-label={t('common.removeItem', { name: food })} disabled={action.busy}
+                onClick={() => void save(user.calorieFree.filter((f) => f !== food))}>×</button>
+            </span>
+          ))}
+        </div>
+      )}
+      <form className="row" onSubmit={add}>
+        <input className="grow" aria-label={t('calorieFree.name')} placeholder={t('calorieFree.placeholder')} maxLength={80}
+          value={name} onChange={(e) => setName(e.target.value)} />
+        <button disabled={action.busy || !name.trim()}>{t('calorieFree.add')}</button>
+      </form>
+      <ErrorText code={action.error} />
+    </section>
   )
 }
 

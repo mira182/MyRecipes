@@ -39,7 +39,7 @@ export function importKeyRoutes(app: FastifyInstance) {
 async function userForKey(req: FastifyRequest): Promise<ImportUser> {
   const key = /^Bearer (mr_[\w-]+)$/.exec(req.headers.authorization ?? '')?.[1]
   const { rows } = key
-    ? await pool.query('select id, email, language from users where import_key_hash = $1', [hashToken(key)])
+    ? await pool.query('select id, email, language, calorie_free as "calorieFree" from users where import_key_hash = $1', [hashToken(key)])
     : { rows: [] }
   if (!rows[0]) throw new HttpError(401, 'badKey')
   return rows[0]

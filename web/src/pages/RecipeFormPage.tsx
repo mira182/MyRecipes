@@ -5,7 +5,7 @@ import {
   amountInBasis, CATEGORIES, convertText, isCalorieFree, MEALS, nameMatches, normalize, parseIngredient, recipeNutrition,
   type Category, type Food, type Ingredient, type Recipe, type RecipeInput, type Unit,
 } from '@myrecipes/shared'
-import { api, queryClient, recipeImageUrl, useAction, useFoods, useHousehold, useRecipes, useUser } from '../api.ts'
+import { api, queryClient, recipeImageUrl, saveCalorieFree, useAction, useFoods, useHousehold, useRecipes, useUser } from '../api.ts'
 import { Combobox, type ComboOption } from '../Combobox.tsx'
 import { FoodDialog, FoodPicker } from '../FoodDialog.tsx'
 import { ImagePicker, type ImageChange } from '../RecipeImage.tsx'
@@ -84,6 +84,7 @@ function RecipeForm({ recipe, foods, canShare, allRecipes }: {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const action = useAction()
+  const { calorieFree } = useUser()
   const [form, setForm] = useState({
     title: recipe?.title ?? '', category: recipe?.category ?? ('chicken' as Category),
     meals: recipe?.meals ?? ['lunch' as const, 'dinner' as const], tags: recipe?.tags ?? [],
@@ -125,7 +126,7 @@ function RecipeForm({ recipe, foods, canShare, allRecipes }: {
     let count = 0
     const added = pasted.split('\n').flatMap((line): Item[] => {
       if (line.trim().endsWith(':')) return [{ key: nextKey++, heading: line.trim().slice(0, -1).trim() }]
-      const p = parseIngredient(line)
+      const p = parseIngredient(line, calorieFree)
       if (!p) return []
       const { converted, ...rest } = p
       if (converted) count++
@@ -292,6 +293,8 @@ function IngredientRow({ row, food, onChange, onRemove, onPick, onEditFood, sugg
 }) {
   const { t } = useTranslation()
   const format = useFormat()
+  const { calorieFree } = useUser()
+  const remember = useAction()
   const quantity = food ? amountInBasis(toStored(row), food) : null
   const problem = !food || quantity !== null ? ''
     : !row.amount || !row.unit ? 'needsAmount' : row.unit === 'pc' && !food.pieceGrams ? 'needsPiece' : 'needsDensity'
@@ -322,11 +325,11 @@ function IngredientRow({ row, food, onChange, onRemove, onPick, onEditFood, sugg
             onPick={(o) => {
               const picked = suggestions.find((s) => key(s) === o.key)
               if (picked && 'food' in picked) onChange({ name: picked.food.name, foodId: picked.food.id, ignoreCalories: false })
-              else if (picked) onChange({ name: picked.name, ...(isCalorieFree(picked.name, row.unit) ? { ignoreCalories: true } : {}) })
+              else if (picked) onChange({ name: picked.name, ...(isCalorieFree(picked.name, row.unit, false, calorieFree) ? { ignoreCalories: true } : {}) })
             }}
             // Spices, salt and water are left out of the calories, unless a food is linked. It can be unticked.
             onLeave={() => {
-              if (!row.foodId && !row.ignoreCalories && isCalorieFree(row.name, row.unit)) onChange({ ignoreCalories: true })
+              if (!row.foodId && !row.ignoreCalories && isCalorieFree(row.name, row.unit, false, calorieFree)) onChange({ ignoreCalories: true })
             }} />
         </div>
         <NumberInput label={t('form.amount')} value={row.amount} onChange={(amount) => onChange({ amount })}
@@ -355,6 +358,11 @@ function IngredientRow({ row, food, onChange, onRemove, onPick, onEditFood, sugg
             <input type="checkbox" checked={row.ignoreCalories} onChange={(e) => onChange({ ignoreCalories: e.target.checked })} />
             {t('form.ignore')}
           </label>
+          {/* Adds the food to the list in Settings, so it's never counted in any recipe. */}
+          {row.ignoreCalories && !row.foodId && typed && !isCalorieFree(row.name, row.unit, false, calorieFree) && (
+            <button type="button" disabled={remember.busy}
+              onClick={() => void remember.run(() => saveCalorieFree([...calorieFree, typed]), 'me', 'recipes')}>{t('form.ignoreAlways')}</button>
+          )}
         </div>
       </div>
       {!row.ignoreCalories && food && problem && (

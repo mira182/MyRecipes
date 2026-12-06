@@ -38,8 +38,11 @@ export interface ParsedIngredient {
   converted: boolean
 }
 
-/** Turns a line such as "1 1/2 cups flour, sifted" into a metric ingredient. */
-export function parseIngredient(line: string): ParsedIngredient | null {
+/**
+ * Turns a line such as "1 1/2 cups flour, sifted" into a metric ingredient.
+ * `calorieFree` is the user's own list of foods without calories, from Settings.
+ */
+export function parseIngredient(line: string, calorieFree: readonly string[] = []): ParsedIngredient | null {
   let text = plainFractions(line).replace(/^\s*[-*•▢]\s*/, '').replace(/\s+/g, ' ').trim()
   if (!text) return null
   const notes: string[] = []
@@ -112,7 +115,7 @@ export function parseIngredient(line: string): ParsedIngredient | null {
     const suffix = unit && unit !== 'pc' ? ` ${unit}` : ''
     notes.unshift(`${roundAmount(amount, unit)}–${roundAmount(amount * rangeRatio, unit)}${suffix}`)
   }
-  ignoreCalories ||= isCalorieFree(name, amount === null ? null : unit, measure && !isLiquid(name))
+  ignoreCalories ||= isCalorieFree(name, amount === null ? null : unit, measure && !isLiquid(name), calorieFree)
   return {
     name,
     amount: amount === null ? null : roundAmount(amount, unit),

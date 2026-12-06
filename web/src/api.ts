@@ -61,6 +61,9 @@ export const useMe = () => useQuery({
 /** The signed-in user. Use only on pages shown after sign-in. */
 export const useUser = () => useMe().data as User
 
+/** Saves the user's own list of foods without calories, which also updates their recipes. */
+export const saveCalorieFree = (foods: string[]) => api<User>('PUT', '/me/calorie-free', { foods })
+
 export const useRecipes = () => useQuery({ queryKey: ['recipes'], queryFn: () => api<Recipe[]>('GET', '/recipes') })
 export const useFoods = () => useQuery({ queryKey: ['foods'], queryFn: () => api<Food[]>('GET', '/foods') })
 export const useHousehold = () => useQuery({

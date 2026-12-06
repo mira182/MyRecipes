@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addDays, bySection, categoryFromOpenFoodFacts, categoryFromUsda, convertText, displayAmount, EMPTY_FILTER, filterRecipes,
-  generatePlan, guessFoodCategory, isValidBarcode, parseIngredient, parseNumber,
+  generatePlan, guessFoodCategory, inCalorieFreeList, isValidBarcode, parseIngredient, parseNumber,
   rankByPantry, recipeNutrition, sameWord, scaleAmount, scaleText, type Food, type Ingredient, type Recipe,
 } from '../src/index.ts'
 
@@ -66,13 +66,24 @@ describe('parseIngredient', () => {
     for (const line of ['1/4 teaspoon garlic powder', '1 tsp ground cinnamon', '½ tsp freshly ground black pepper',
       '2 bay leaves', '3 bobkové listy', '4 hřebíčky', '1 lžička mleté papriky', '1 lžička kmínu', '2 g muškátového oříšku', 'Salt to taste', 'pepř',
       '1 tsp vanilla extract', '1 lžička sušené majoránky', '500 ml vody', '1 lžička papriky', '2 g sušeného česneku',
-      '1 tsp dried onion', '1 tsp fine sea salt', '1 lžička mořské soli']) {
+      '1 tsp dried onion', '1 tsp fine sea salt', '1 lžička mořské soli', '1 lžička cibulového prášku',
+      '1 lžička česnekového prášku']) {
       expect(skipped(line), line).toBe(true)
     }
     for (const line of ['2 papriky', '1 cibule', '1 paprika', '200 g kuřecích prsou', '1 onion', '3 garlic cloves',
       '2 lžíce mouky', '1 cup sugar', '1 tbsp olive oil', '2 bell peppers', '300 g papriky', '200 g cibule']) {
       expect(skipped(line), line).toBe(false)
     }
+  })
+  it('leaves out the user\'s own foods without calories, in any case ending', () => {
+    const list = ['Cibulový prášek', 'kostka bujónu', 'Diet cola']
+    for (const line of ['1 lžička cibulového prášku', '2 kostky bujónu', '1 kostka bujonu', '330 ml diet cola']) {
+      expect(parseIngredient(line, list)?.ignoreCalories, line).toBe(true)
+    }
+    for (const line of ['2 kostky bujónu', '200 g cibule', '330 ml cola']) {
+      expect(parseIngredient(line, line === '2 kostky bujónu' ? [] : list)?.ignoreCalories, line).toBe(false)
+    }
+    expect(inCalorieFreeList('cibulového prášku', [])).toBe(false)
   })
   it('asks for a check after estimating a weight', () => {
     expect(parseIngredient('1 lžička soli')?.converted).toBe(true)

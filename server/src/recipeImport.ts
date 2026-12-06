@@ -25,7 +25,7 @@ export const recipeFile = z.object({
 // Only YouTube's image server, so the file can't make the server fetch other addresses.
 const IMAGE_HOST = 'i.ytimg.com'
 
-export interface ImportUser { id: string, email: string, language: string | null }
+export interface ImportUser { id: string, email: string, language: string | null, calorieFree: string[] }
 export interface ImportResult {
   /** A heading line, then one line per ingredient as it will be stored. */
   lines: string[]
@@ -77,7 +77,7 @@ export async function importRecipe(user: ImportUser, value: unknown, options: { 
         section = line.trim().slice(0, -1).trim()
         return []
       }
-      const p = parseIngredient(line)
+      const p = parseIngredient(line, user.calorieFree)
       return p ? [{ ...p, foodId, section }] : []
     })
   for (const p of parsed) {

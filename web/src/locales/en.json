@@ -62,7 +62,7 @@
     "converted_other": "{{count}} ingredients were converted to grams or from US units.",
     "convertedHint": "Please check the amounts. Spoons and cups of dry foods, such as flour, sugar and spices, use an approximate weight. Liquids, and foods without a known weight, stay in ml. “oz” is treated as weight.",
     "addIngredient": "Add ingredient", "addSection": "Add section", "section": "Section title", "sectionPlaceholder": "Section title, such as Sauce", "sectionHint": "Sections group the ingredients of a part of the recipe, such as a sauce or dumplings. Each ingredient belongs to the section above it. When pasting, a line ending in a colon, such as “Sauce:”, starts a section.", "ingredientName": "Ingredient", "amount": "Amount", "unit": "Unit", "note": "Note (optional)",
-    "linkFood": "Find calories", "changeFood": "Change food", "ignore": "Don't count calories",
+    "linkFood": "Find calories", "changeFood": "Change food", "ignore": "Don't count calories", "ignoreAlways": "Never count it",
     "needsAmount": "Enter an amount to count its calories.",
     "needsPiece": "To count calories, enter how much one piece weighs.",
     "needsDensity": "To convert between ml and g, enter how many grams 1 ml weighs.",
@@ -129,6 +129,11 @@
     "passwordHint": "Your other devices will be signed out.", "sources": "Food data",
     "sourcesText": "Packaged food data comes from Open Food Facts contributors, under the ODbL licence. Basic food data comes from USDA FoodData Central.",
     "logout": "Sign out"
+  },
+  "calorieFree": {
+    "title": "Foods without calories",
+    "text": "These foods' calories are never counted, just like salt, water and spices. This applies to new ingredients and to those in your recipes that have no linked food. Plurals and Czech case endings match too.",
+    "name": "Food without calories", "placeholder": "Such as onion powder", "add": "Add"
   },
   "importKey": {
     "title": "Import key",

@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply } from 'fastify'
-import { LANGUAGE_CODES, MIN_PASSWORD_LENGTH, type RegistrationMode, type User } from '@myrecipes/shared'
+import { inCalorieFreeList, LANGUAGE_CODES, MIN_PASSWORD_LENGTH, normalize, type RegistrationMode, type User } from '@myrecipes/shared'
 import { z } from 'zod'
 import { pool, transaction, type Db } from './db.ts'
 import { addMember, getHousehold, householdId, joinWithCode, leaveHousehold } from './households.ts'
@@ -21,7 +21,8 @@ const newAccount = z.object({ email, password, name, inviteCode: z.string().trim
 const profile = z.object({ name, calorieGoal: z.number().int().min(500).max(10000) })
 const passwordChange = z.object({ current: z.string().max(200), next: password })
 
-const USER = 'u.id, u.email, u.name, u.calorie_goal as "calorieGoal", u.language'
+const USER = 'u.id, u.email, u.name, u.calorie_goal as "calorieGoal", u.language, u.calorie_free as "calorieFree"'
+const calorieFree = z.object({ foods: z.array(z.string().trim().min(1).max(80)).max(300) })
 
 export async function userForToken(token: string | undefined): Promise<User | null> {
   if (!token) return null
@@ -98,6 +99,24 @@ export function accountRoutes(app: FastifyInstance) {
     const { language } = parse(z.object({ language: z.enum(LANGUAGE_CODES) }), req.body)
     const { rows } = await pool.query(`update users u set language = $2 where id = $1 returning ${USER}`, [req.user.id, language])
     return rows[0]
+  })
+
+  // Also leaves the foods out of the calories in the user's existing recipes, where no food is linked.
+  app.put('/api/me/calorie-free', async (req) => {
+    const { foods } = parse(calorieFree, req.body)
+    const unique = foods.filter((f, i) => foods.findIndex((g) => normalize(g) === normalize(f)) === i)
+    return transaction(async (db) => {
+      const { rows } = await db.query(`update users u set calorie_free = $2 where id = $1 returning ${USER}`, [req.user.id, unique])
+      const { rows: ingredients } = await db.query(
+        `select ri.recipe_id, ri.position, ri.name from recipe_ingredients ri join recipes r on r.id = ri.recipe_id
+         where r.owner_id = $1 and ri.food_id is null and not ri.ignore_calories`, [req.user.id])
+      const changed = ingredients.filter((i) => inCalorieFreeList(i.name, unique))
+      for (const i of changed) {
+        await db.query('update recipe_ingredients set ignore_calories = true where recipe_id = $1 and position = $2', [i.recipe_id, i.position])
+      }
+      if (changed.length) await db.query('update recipes set updated_at = now() where id = any($1)', [changed.map((i) => i.recipe_id)])
+      return rows[0]
+    })
   })
 
   app.post('/api/me/password', limited, async (req, reply) => {
