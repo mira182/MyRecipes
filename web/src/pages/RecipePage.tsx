@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
-import { recipeNutrition, scaleAmount, scaleText, toShoppingItems, type Nutrition, type Recipe } from '@myrecipes/shared'
+import { bySection, recipeNutrition, scaleAmount, scaleText, toShoppingItems, type Nutrition, type Recipe } from '@myrecipes/shared'
 import { api, useAction, useRecipes, useUser } from '../api.ts'
 import { PlanDialog } from '../PlanDialog.tsx'
 import { RecipeImage } from '../RecipeImage.tsx'
@@ -91,16 +91,21 @@ function RecipeDetail({ recipe }: { recipe: Recipe }) {
               <button className="icon" aria-label={t('recipe.more')} onClick={() => step(1)}>+</button>
             </div>
           </div>
-          <ul className="lines">
-            {recipe.ingredients.map((i, index) => (
-              <li className="ingredient" key={index}>
-                <span className="num">
-                  {format.amount(i.amount === null ? null : scaleAmount(i.amount, recipe.servings, servings), i.unit)}
-                </span>
-                <span>{i.name}{i.note && <span className="muted small"> (<Scaled text={i.note} factor={factor} />)</span>}</span>
-              </li>
-            ))}
-          </ul>
+          {bySection(recipe.ingredients).map((group, n) => (
+            <div className="stack-s" key={n}>
+              {group.section && <h3 className="section-title">{group.section}</h3>}
+              <ul className="lines">
+                {group.items.map((i, index) => (
+                  <li className="ingredient" key={index}>
+                    <span className="num">
+                      {format.amount(i.amount === null ? null : scaleAmount(i.amount, recipe.servings, servings), i.unit)}
+                    </span>
+                    <span>{i.name}{i.note && <span className="muted small"> (<Scaled text={i.note} factor={factor} />)</span>}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </section>
         <section className="panel stack-s">
           <h2>{t('recipe.steps')}</h2>

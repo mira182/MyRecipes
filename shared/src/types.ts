@@ -43,6 +43,8 @@ export interface IngredientInput {
   foodId: string | null
   /** Water, salt, spices: deliberately left out of the calorie count. */
   ignoreCalories: boolean
+  /** The part of the recipe it belongs to, such as "Sauce". Empty when the recipe has no parts. */
+  section: string
 }
 export interface Ingredient extends IngredientInput { food: Food | null }
 

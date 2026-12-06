@@ -27,3 +27,14 @@ export function nameMatches(name: string, query: string): boolean {
   const wanted = words(query)
   return wanted.length > 0 && wanted.every((w) => have.some((h) => sameWord(h, w)))
 }
+
+/** Groups consecutive items of the same section, such as a sauce's ingredients, keeping their order. */
+export function bySection<T extends { section: string }>(items: T[]): { section: string; items: T[] }[] {
+  const groups: { section: string; items: T[] }[] = []
+  for (const item of items) {
+    const last = groups.at(-1)
+    if (last && last.section === item.section) last.items.push(item)
+    else groups.push({ section: item.section, items: [item] })
+  }
+  return groups
+}

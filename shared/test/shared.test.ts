@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addDays, categoryFromOpenFoodFacts, categoryFromUsda, convertText, displayAmount, EMPTY_FILTER, filterRecipes,
+  addDays, bySection, categoryFromOpenFoodFacts, categoryFromUsda, convertText, displayAmount, EMPTY_FILTER, filterRecipes,
   generatePlan, guessFoodCategory, isValidBarcode, parseIngredient, parseNumber,
   rankByPantry, recipeNutrition, sameWord, scaleAmount, scaleText, type Food, type Ingredient, type Recipe,
 } from '../src/index.ts'
@@ -10,7 +10,7 @@ const food = (over: Partial<Food> = {}): Food => ({
   source: 'manual', sourceId: null, ...over,
 })
 const ing = (over: Partial<Ingredient> = {}): Ingredient => ({
-  name: 'x', amount: 100, unit: 'g', note: '', foodId: 'f', ignoreCalories: false, food: food(), ...over,
+  name: 'x', amount: 100, unit: 'g', note: '', foodId: 'f', ignoreCalories: false, section: '', food: food(), ...over,
 })
 const recipe = (over: Partial<Recipe> = {}): Recipe => ({
   id: 'r', ownerId: 'me', ownerName: 'Me', shared: false, image: null, updatedAt: '', title: 'Test', category: 'other',
@@ -248,4 +248,13 @@ describe('planner', () => {
     expect(generatePlan([bad], { from: '2026-12-01', days: 1, target: 2000, meals: ['lunch'] })).toEqual([])
   })
   it('crosses year boundaries', () => expect(addDays('2026-12-31', 1)).toBe('2027-01-01'))
+})
+
+describe('ingredient sections', () => {
+  it('groups consecutive ingredients of the same section, keeping their order', () => {
+    const items = [{ n: 1, section: '' }, { n: 2, section: 'Sauce' }, { n: 3, section: 'Sauce' }, { n: 4, section: 'Dip' }]
+    expect(bySection(items).map((g) => [g.section, g.items.map((i) => i.n)]))
+      .toEqual([['', [1]], ['Sauce', [2, 3]], ['Dip', [4]]])
+    expect(bySection([])).toEqual([])
+  })
 })

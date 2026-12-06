@@ -54,7 +54,7 @@ const food = (over: Partial<FoodInput> = {}): FoodInput => ({
 const recipe = (over: Partial<RecipeInput> = {}): RecipeInput => ({
   title: 'Rýže', category: 'vegetarian', meals: ['lunch'], tags: ['Rychlé', 'rychle'], servings: 2, minutes: 20,
   sourceUrl: null, steps: ['Cook.'], shared: false,
-  ingredients: [{ name: 'rice', amount: 200, unit: 'g', note: '', foodId: null, ignoreCalories: false }], ...over,
+  ingredients: [{ name: 'rice', amount: 200, unit: 'g', note: '', foodId: null, ignoreCalories: false, section: '' }], ...over,
 })
 
 describe('API', () => {
@@ -204,12 +204,14 @@ describe('API', () => {
     expect(water).toMatchObject({ name: 'Minerální voda', basis: 'ml', source: 'usda' })
     const linked = {
       ...file, sourceUrl: 'https://www.youtube.com/watch?v=keyedkeyed2',
-      ingredients: ['200 g rice', { line: '1/2 cup mineral water', foodId: water.id }],
+      // A line ending in a colon titles the ingredients after it.
+      ingredients: ['200 g rice', 'To drink:', { line: '1/2 cup mineral water', foodId: water.id }],
     }
     const linkedRun = await call('POST', '/api/import', { recipe: linked })
-    expect(linkedRun.body.lines.join('\n')).toContain('118 ml mineral water [converted] [food: Minerální voda]')
+    expect(linkedRun.body.lines.join('\n')).toContain(' To drink:\n   118 ml mineral water [converted] [food: Minerální voda]')
     const stored = (await anna.call('GET', '/api/recipes')).body.find((r: { id: string }) => linkedRun.body.saved.path.endsWith(r.id))
-    expect(stored.ingredients.map((i: { foodId: string }) => i.foodId)).toEqual([foodId, water.id])
+    expect(stored.ingredients.map((i: { foodId: string, section: string }) => [i.foodId, i.section]))
+      .toEqual([[foodId, ''], [water.id, 'To drink']])
     const bens = (await ben.call('POST', '/api/foods', food({ name: 'Ben rice' }))).body.id
     const foreign = await call('POST', '/api/import',
       { recipe: { ...linked, ingredients: [{ line: '200 g rice', foodId: bens }] }, dryRun: true })

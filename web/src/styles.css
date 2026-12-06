@@ -7,6 +7,8 @@ h1, h2, h3, p, ul, ol, fieldset { margin: 0; padding: 0; }
 h1 { font-size: 1.75rem; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
 h2 { font-size: 1.15rem; }
 h3 { font-size: 1rem; }
+.section-title { margin-top: 0.5rem; }
+.section-input { font-weight: 600; }
 ul { list-style: none; }
 a { color: var(--color-link); }
 fieldset { border: 0; min-width: 0; }

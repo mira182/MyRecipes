@@ -21,6 +21,7 @@ export const foodInput = z.object({
 const ingredientInput = z.object({
   name: text(200), amount: positive(1_000_000).nullable(), unit: z.enum(UNITS).nullable(),
   note: z.string().trim().max(500), foodId: z.uuid().nullable(), ignoreCalories: z.boolean(),
+  section: z.string().trim().max(100).default(''),
 }).refine((i) => (i.amount === null) === (i.unit === null))
 
 export const recipeInput = z.object({
@@ -51,7 +52,7 @@ export async function visibleRecipes(db: Db, userId: string, id?: string): Promi
        coalesce((
          select json_agg(json_build_object(
            'name', i.name, 'amount', i.amount, 'unit', i.unit, 'note', i.note, 'foodId', i.food_id,
-           'ignoreCalories', i.ignore_calories,
+           'ignoreCalories', i.ignore_calories, 'section', i.section,
            'food', case when f.id is null then null else json_build_object(${FOOD('f')}) end) order by i.position)
          from recipe_ingredients i left join foods f on f.id = i.food_id where i.recipe_id = r.id
        ), '[]') as ingredients
@@ -88,8 +89,10 @@ export async function saveRecipe(userId: string, input: RecipeInput, id: string 
     const recipeId: string = saved.rows[0].id
     await db.query('delete from recipe_ingredients where recipe_id = $1', [recipeId])
     for (const [position, i] of input.ingredients.entries()) {
-      await db.query('insert into recipe_ingredients values ($1, $2, $3, $4, $5, $6, $7, $8)',
-        [recipeId, position, i.name, i.amount, i.unit, i.note, i.foodId, i.ignoreCalories])
+      await db.query(
+        `insert into recipe_ingredients (recipe_id, position, name, amount, unit, note, food_id, ignore_calories, section)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [recipeId, position, i.name, i.amount, i.unit, i.note, i.foodId, i.ignoreCalories, i.section])
     }
     return (await visibleRecipes(db, userId, recipeId))[0]!
   })

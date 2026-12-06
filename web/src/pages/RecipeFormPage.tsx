@@ -18,7 +18,22 @@ import { NutritionSummary } from './RecipePage.tsx'
  */
 const ENTRY_UNITS = ['g', 'kg', 'ml', 'l', 'pc'] as const
 type EntryUnit = (typeof ENTRY_UNITS)[number]
-type Row = Omit<Ingredient, 'food' | 'unit'> & { key: number; unit: EntryUnit | null }
+type Row = Omit<Ingredient, 'food' | 'unit' | 'section'> & { key: number; unit: EntryUnit | null }
+/** The title of a part of the recipe, such as "Sauce". The ingredients after it belong to that part. */
+type Heading = { key: number; heading: string }
+type Item = Row | Heading
+const isHeading = (item: Item): item is Heading => 'heading' in item
+
+/** The form's list: each ingredient, with a heading wherever its section changes. */
+function toItems(ingredients: Ingredient[]): Item[] {
+  let section = ''
+  return ingredients.flatMap(({ food: _, section: next, ...i }): Item[] => {
+    const row: Row = { ...i, ...toEntry(i.amount, i.unit), key: nextKey++ }
+    if (next === section) return [row]
+    section = next
+    return [{ key: nextKey++, heading: next }, row]
+  })
+}
 
 function toStored(row: Pick<Row, 'amount' | 'unit'>): { amount: number | null; unit: Unit | null } {
   const large = row.unit === 'kg' || row.unit === 'l'
@@ -77,8 +92,7 @@ function RecipeForm({ recipe, foods, canShare, allRecipes }: {
   })
   const set = (change: Partial<typeof form>) => setForm((f) => ({ ...f, ...change }))
   const [steps, setSteps] = useState(recipe?.steps.join('\n') ?? '')
-  const [rows, setRows] = useState<Row[]>(() =>
-    recipe ? recipe.ingredients.map(({ food: _, ...i }) => ({ ...i, ...toEntry(i.amount, i.unit), key: nextKey++ })) : [blankRow()])
+  const [items, setItems] = useState<Item[]>(() => recipe ? toItems(recipe.ingredients) : [blankRow()])
   const [photo, setPhoto] = useState<ImageChange>(undefined)
   // Set after the first save. If the photo upload then fails, trying again won't create a second recipe.
   const [savedId, setSavedId] = useState(recipe?.id)
@@ -99,19 +113,29 @@ function RecipeForm({ recipe, foods, canShare, allRecipes }: {
     return [...foods.map((food) => ({ food })), ...names.sort((a, b) => a.localeCompare(b)).map((name) => ({ name }))]
   }, [foods, allRecipes])
   const tags = useMemo(() => [...new Set(allRecipes.flatMap((r) => r.tags))].sort(), [allRecipes])
-  const filled = rows.filter((r) => r.name.trim())
+  const filled = items.filter((i): i is Row => !isHeading(i) && Boolean(i.name.trim()))
+  // Empty ingredient rows are left out, but headings stay.
+  const kept = items.filter((i) => isHeading(i) || i.name.trim())
   const nutrition = recipeNutrition(filled.map((r) => ({ ...r, ...toStored(r), food: foodById.get(r.foodId ?? '') ?? null })))
-  const update = (key: number, change: Partial<Row>) =>
-    setRows((current) => current.map((r) => (r.key === key ? { ...r, ...change } : r)))
+  const update = (key: number, change: Partial<Row> | Partial<Heading>) =>
+    setItems((current) => current.map((i) => (i.key === key ? { ...i, ...change } as Item : i)))
 
   function addPasted() {
     // Lines ending in a colon are headings, such as "For the sauce:".
-    const parsed = pasted.split('\n').filter((l) => !l.trim().endsWith(':')).flatMap((l) => parseIngredient(l) ?? [])
-    const added = parsed.map(({ converted: _, ...p }): Row => ({
-      ...p, ...toEntry(p.amount, p.unit), key: nextKey++, foodId: foods.find((f) => normalize(f.name) === normalize(p.name))?.id ?? null,
-    }))
-    setRows([...filled, ...added])
-    setConverted(parsed.filter((p) => p.converted).length)
+    let count = 0
+    const added = pasted.split('\n').flatMap((line): Item[] => {
+      if (line.trim().endsWith(':')) return [{ key: nextKey++, heading: line.trim().slice(0, -1).trim() }]
+      const p = parseIngredient(line)
+      if (!p) return []
+      const { converted, ...rest } = p
+      if (converted) count++
+      return [{
+        ...rest, ...toEntry(p.amount, p.unit), key: nextKey++,
+        foodId: foods.find((f) => normalize(f.name) === normalize(p.name))?.id ?? null,
+      }]
+    })
+    setItems([...kept, ...added])
+    setConverted(count)
     setPasted('')
   }
 
@@ -128,11 +152,19 @@ function RecipeForm({ recipe, foods, canShare, allRecipes }: {
       minutes: form.minutes ? Math.max(1, Math.round(form.minutes)) : null,
       // Removes numbering such as "1. ", but keeps amounts such as "1.5 l".
       steps: steps.split('\n').map((s) => s.replace(/^\s*(?:\d+[.)]\s+|[-*•]\s+)/, '').trim()).filter(Boolean),
-      ingredients: filled.map(({ key: _, ...r }) => {
-        const stored = toStored(r)
-        const measured = Boolean(stored.amount && stored.unit)
-        return { ...r, amount: measured ? stored.amount : null, unit: measured ? stored.unit : null }
-      }),
+      ingredients: (() => {
+        let section = ''
+        return kept.flatMap((item) => {
+          if (isHeading(item)) {
+            section = item.heading.trim()
+            return []
+          }
+          const { key: _, ...r } = item
+          const stored = toStored(r)
+          const measured = Boolean(stored.amount && stored.unit)
+          return [{ ...r, amount: measured ? stored.amount : null, unit: measured ? stored.unit : null, section }]
+        })
+      })(),
     }
     const saved = await action.run(() =>
       (savedId ? api<Recipe>('PUT', `/recipes/${savedId}`, body) : api<Recipe>('POST', '/recipes', body)))
@@ -195,14 +227,25 @@ function RecipeForm({ recipe, foods, canShare, allRecipes }: {
           <div><button type="button" disabled={!pasted.trim()} onClick={addPasted}>{t('form.convert')}</button></div>
           {converted > 0 && <p className="notice small" role="status">{t('form.converted', { count: converted })} {t('form.convertedHint')}</p>}
           <ul className="lines">
-            {rows.map((row) => (
-              <IngredientRow key={row.key} row={row} food={foodById.get(row.foodId ?? '') ?? null}
-                onChange={(change) => update(row.key, change)}
-                onRemove={() => setRows(rows.filter((r) => r.key !== row.key))}
-                onPick={() => setPicking(row)} onEditFood={setEditing} suggestions={suggestions} />
+            {items.map((item) => isHeading(item) ? (
+              <li className="row" key={item.key}>
+                <input className="grow section-input" aria-label={t('form.section')} placeholder={t('form.sectionPlaceholder')}
+                  maxLength={100} value={item.heading} onChange={(e) => update(item.key, { heading: e.target.value })} />
+                <button type="button" className="danger icon" aria-label={t('common.removeItem', { name: item.heading || t('form.section') })}
+                  onClick={() => setItems(items.filter((i) => i.key !== item.key))}>×</button>
+              </li>
+            ) : (
+              <IngredientRow key={item.key} row={item} food={foodById.get(item.foodId ?? '') ?? null}
+                onChange={(change) => update(item.key, change)}
+                onRemove={() => setItems(items.filter((i) => i.key !== item.key))}
+                onPick={() => setPicking(item)} onEditFood={setEditing} suggestions={suggestions} />
             ))}
           </ul>
-          <div><button type="button" onClick={() => setRows([...rows, blankRow()])}>{t('form.addIngredient')}</button></div>
+          <p className="small muted">{t('form.sectionHint')}</p>
+          <div className="row">
+            <button type="button" onClick={() => setItems([...items, blankRow()])}>{t('form.addIngredient')}</button>
+            <button type="button" onClick={() => setItems([...items, { key: nextKey++, heading: '' }, blankRow()])}>{t('form.addSection')}</button>
+          </div>
         </section>
 
         <section className="panel stack">

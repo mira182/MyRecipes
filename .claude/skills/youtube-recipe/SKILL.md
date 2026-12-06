@@ -73,7 +73,7 @@ Write a JSON file to the scratchpad directory, never in the repository. Ingredie
   "minutes": 90,
   "sourceUrl": "https://www.youtube.com/watch?v=…",
   "image": "https://i.ytimg.com/vi/…/hqdefault.jpg",
-  "ingredients": ["1 kg chicken thighs, bone-in", "3 tbsp sweet paprika", "salt, to taste"],
+  "ingredients": ["1 kg chicken thighs, bone-in", "3 tbsp sweet paprika", "salt, to taste", "Dumplings:", "2 eggs", "2 cups flour"],
   "steps": ["Brown the chicken on all sides, 6–8 minutes.", "…"]
 }
 ```
@@ -91,7 +91,7 @@ Rules:
   - If the cook gives no amount but one is needed (for example "some onions"), estimate a sensible one and end the line with ", estimated" (Czech: ", odhad").
   - Seasoning without an amount: "salt, to taste" (Czech: "sůl, podle chuti").
   - Name the food plainly ("sweet paprika", not "really good quality Hungarian paprika"). Put details in the note.
-  - For a second part such as dumplings, list its ingredients too, and say which part they belong to in the note, such as "1 egg, for the dumplings". Don't write heading lines.
+  - **Parts of the recipe:** when a recipe has a separately made part, such as a sauce, dip, dressing, filling, topping or dumplings, give each part a heading line: its name ending in a colon, such as "Avokádová omáčka:" or "For the dumplings:". The ingredients after a heading belong to that part, and the app shows them under it. Put the main dish's ingredients first; they need a heading only when every ingredient belongs to some part (such as "Těsto:" for the bread). Don't repeat the part in each ingredient's note. A heading is always a plain line, never an object with a `foodId`.
 - **Steps:** short and in your own words, in the order they're cooked. Each step is one action or a closely related group, with times and temperatures. Write amounts in steps with their units ("add 250 ml stock"), so the app scales them with the portions. Don't copy the description or transcript word for word.
 - Write everything in the language from step 0. In Czech, use Czech units and food names, such as "1 lžička soli", "2 lžíce oleje", "1 hrnek mouky" or "3 stroužky česneku". The app's parser understands them.
 - When translating, convert spoken US units the same way: "a cup of flour" becomes "1 hrnek hladké mouky". Don't translate the amounts into grams yourself; the app converts them.

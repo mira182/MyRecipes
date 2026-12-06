@@ -4,7 +4,9 @@
 //
 // The file has the same fields as the recipe form, but ingredients are written as lines such as
 // "1/4 tsp garlic powder" or "salt, to taste". They are converted the same way as text pasted into
-// the form, and linked to saved foods with the same name. "image" may be a YouTube thumbnail link.
+// the form, and linked to saved foods with the same name. A line ending in a colon, such as "Sauce:",
+// titles the part of the recipe that the ingredients after it belong to. "image" may be a YouTube
+// thumbnail link.
 import { normalize, parseIngredient, type RecipeInput } from '@myrecipes/shared'
 import { z } from 'zod'
 import { pool } from './db.ts'
@@ -66,12 +68,17 @@ export async function importRecipe(user: ImportUser, value: unknown, options: { 
   const draft = recipeFile.parse(value)
   const { rows: foods } = await pool.query('select id, name from foods where user_id = $1', [user.id])
 
+  // A line ending in a colon, such as "Sauce:", titles the ingredients after it.
+  let section = ''
   const parsed = draft.ingredients
     .map((entry) => typeof entry === 'string' ? { line: entry, foodId: null } : entry)
-    .filter((entry) => !entry.line.trim().endsWith(':'))
     .flatMap(({ line, foodId }) => {
+      if (line.trim().endsWith(':')) {
+        section = line.trim().slice(0, -1).trim()
+        return []
+      }
       const p = parseIngredient(line)
-      return p ? [{ ...p, foodId }] : []
+      return p ? [{ ...p, foodId, section }] : []
     })
   for (const p of parsed) {
     if (p.foodId && !foods.some((f) => f.id === p.foodId)) throw new UnknownFood(p.name)
@@ -86,8 +93,10 @@ export async function importRecipe(user: ImportUser, value: unknown, options: { 
   const lines = [`${input.title} — ${input.servings} portions, ${input.category}, for ${user.email} (language: ${user.language ?? 'not set'})`]
   for (const [n, p] of parsed.entries()) {
     const i = input.ingredients[n]!
+    if (i.section && i.section !== input.ingredients[n - 1]?.section) lines.push(` ${i.section}:`)
     const food = foods.find((f) => f.id === i.foodId)
-    lines.push(`  ${i.amount ?? ''} ${i.unit ?? ''} ${i.name}${i.note ? `, ${i.note}` : ''}`.replace(/ {2,}/g, ' ') +
+    const indent = i.section ? '   ' : ' '
+    lines.push(indent + `${i.amount ?? ''} ${i.unit ?? ''} ${i.name}${i.note ? `, ${i.note}` : ''}`.trim().replace(/ {2,}/g, ' ') +
       [p.converted && ' [converted]', food && ` [food: ${food.name}]`, i.ignoreCalories && ' [no calories]'].filter(Boolean).join(''))
   }
   if (options.dryRun) return { lines }
