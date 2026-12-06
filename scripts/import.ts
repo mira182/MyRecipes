@@ -115,7 +115,7 @@ async function main() {
   const input = await stdin()
   if (process.argv.includes('--save-translation')) {
     const { id, ...body } = input as { id?: string }
-    if (typeof id !== 'string') throw new Error('The translation file needs the recipe's "id".')
+    if (typeof id !== 'string') throw new Error('The translation file needs the recipe\'s "id".')
     const result = await call('PUT', `/import/translations/${encodeURIComponent(id)}`, body)
     console.log(`Saved ${result.saved.join(', ') || 'the language only'}: ${base}/recipes/${id}`)
     return
