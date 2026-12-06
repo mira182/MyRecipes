@@ -4,6 +4,7 @@
 //        node --env-file-if-exists=.env scripts/import.ts --foods
 //        node --env-file-if-exists=.env scripts/import.ts --search usda|off "<food name>"
 //        node --env-file-if-exists=.env scripts/import.ts --save-food < food.json
+//        node --env-file-if-exists=.env scripts/import.ts --save-food-from usda|off "<food name>" <n> --name "<name>" [--pc <g>] [--density <g/ml>]
 //
 // Needs IMPORT_URL (the app's address, such as https://recipes.example.com) and IMPORT_KEY (made in
 // the app's Settings, under Import key), in .env or as environment variables. The file's format is described in
@@ -13,8 +14,10 @@
 //
 // Foods give ingredients calories. --foods prints the account's saved foods. --search looks a food up
 // in USDA FoodData Central (basic foods, in English) or Open Food Facts (packaged products), the same
-// as the Foods page. --save-food saves one food, such as a search result, and prints it with its id.
-// All three print JSON.
+// as the Foods page, and prints one numbered line per result: name, kcal per 100 g or ml, density and
+// piece weight. --save-food saves one food, such as a search result, and prints it with its id.
+// --save-food-from runs the same search and saves result <n> under a new name in one step, with the
+// piece weight (--pc) and the density (--density, kept if the result has one) when given.
 
 const base = process.env.IMPORT_URL?.replace(/\/+$/, '')
 const key = process.env.IMPORT_KEY?.trim()
@@ -35,6 +38,19 @@ async function call(method: string, path: string, body?: unknown) {
   if (data?.error === 'searchBusy' || data?.error === 'searchFailed') throw new Error('The food search is unavailable or busy. Try again in a minute.')
   if (data?.error === 'exists') throw new Error(`${data.message}\nRun again with --replace to overwrite it.`)
   throw new Error(data?.message ?? `The app answered ${res.status}${data?.error ? ` (${data.error})` : ''}.`)
+}
+
+interface Found { name: string, basis: string, kcal: number, density: number | null, pieceGrams: number | null }
+
+async function searchFoods(source: string | undefined, query: string | undefined): Promise<Found[]> {
+  if (!['usda', 'off'].includes(source ?? '') || !query) throw new Error('Search with usda "<food>" or off "<food>".')
+  return call('GET', `/import/food-search?${new URLSearchParams({ source: source!, q: query })}`)
+}
+
+/** The value after a flag such as --name, if given. */
+function option(flag: string): string | undefined {
+  const i = process.argv.indexOf(flag)
+  return i >= 0 ? process.argv[i + 1] : undefined
 }
 
 async function stdin(): Promise<unknown> {
@@ -60,9 +76,29 @@ async function main() {
   const search = process.argv.indexOf('--search')
   if (search >= 0) {
     const [source, query] = process.argv.slice(search + 1)
-    if (!['usda', 'off'].includes(source ?? '') || !query) throw new Error('Use --search usda "<food>" or --search off "<food>".')
-    const params = new URLSearchParams({ source: source!, q: query })
-    console.log(JSON.stringify(await call('GET', `/import/food-search?${params}`), null, 1))
+    const results = await searchFoods(source, query)
+    if (!results.length) console.log('No results.')
+    results.forEach((r, i) => console.log(`${i}  ${r.name}  ${r.kcal} kcal/100 ${r.basis}` +
+      `${r.density != null ? `  density ${r.density}` : ''}${r.pieceGrams != null ? `  piece ${r.pieceGrams} g` : ''}`))
+    return
+  }
+  const from = process.argv.indexOf('--save-food-from')
+  if (from >= 0) {
+    const [source, query, n] = process.argv.slice(from + 1)
+    const name = option('--name')
+    if (!name || !n || !/^\d+$/.test(n)) {
+      throw new Error('Use --save-food-from usda|off "<food>" <n> --name "<name>" [--pc <g>] [--density <g/ml>].')
+    }
+    const result = (await searchFoods(source, query))[Number(n)]
+    if (!result) throw new Error(`The search has no result ${n}.`)
+    const pc = option('--pc'), density = option('--density')
+    const food = await call('POST', '/import/foods', {
+      ...result, name,
+      ...(pc ? { pieceGrams: Number(pc) } : {}),
+      ...(density && result.density == null ? { density: Number(density) } : {}),
+    })
+    console.log(`${food.id}  ${food.name}  (from: ${result.name}, ${food.kcal} kcal/100 ${food.basis}` +
+      `${food.density != null ? `, density ${food.density}` : ''}${food.pieceGrams != null ? `, piece ${food.pieceGrams} g` : ''})`)
     return
   }
   const input = await stdin()

@@ -1,16 +1,22 @@
 ---
 name: youtube-recipe
-description: Turn a YouTube cooking video into a MyRecipes recipe (ingredients, steps, portions, thumbnail) and save it in the app. Use when the user gives a YouTube link and wants the recipe from it, or types /youtube-recipe <link> [cs|en] [dev].
-argument-hint: <YouTube link> [cs|en] [dev]
+description: Turn YouTube cooking videos into MyRecipes recipes (ingredients, steps, portions, thumbnail) and save them in the app. Use when the user gives one or more YouTube links and wants the recipes from them, or types /youtube-recipe <link> [<link> …] [cs|en] [dev].
+argument-hint: <YouTube link> [<link> …] [cs|en] [dev]
 ---
 
 # YouTube video → MyRecipes recipe
 
-Arguments: `$ARGUMENTS`. The first is the video link. Optional extras:
-- `cs` or `en`: the language to write the recipe in. This overrides the language from Settings.
+Arguments: `$ARGUMENTS`. The links are the videos. Optional extras:
+- `cs` or `en`: the language to write the recipes in. This overrides the language from Settings.
 - `dev`: save to the development database instead of the real app.
 
 Run every command from the repository root.
+
+**Several links:** import the videos one after another, without stopping to ask between them.
+Do step 0 once. List the saved foods (step 4) once at the start, and add each food you save to that
+list, so a food saved for one video is reused in the next instead of saved twice. Give each video
+its own folder in the scratchpad. Report each video briefly as it's saved (its link and anything
+estimated), and end with one list of the foods saved and the ingredients left without a food.
 
 ## 0. Choose the language
 
@@ -41,9 +47,10 @@ node scripts/youtube.ts "<link>" "<scratchpad directory>"
 This prints JSON with `url`, `title`, `channel`, `minutes` (video length), `image` (thumbnail), `description`, `captions` (the caption languages that exist) and `pictures`. It never downloads captions, because YouTube refuses them to scripts.
 
 **Choose the picture.** `pictures` lists the thumbnail and three frames from the video, each with its
-`url` and the `file` it was saved to. Look at each file with the Read tool, and pick the one that
-best shows the finished dish, or failing that the food being made. The thumbnail often shows only
-the cook's face. Use the chosen `url` as the recipe's `image`. If none shows food, use `image`.
+`url` and the `file` it was saved to. Look at the thumbnail first, with the Read tool. If it clearly
+shows the finished dish, use it and skip the frames. Otherwise look at the frames too, and pick the
+one that best shows the finished dish, or failing that the food being made. Use the chosen `url` as
+the recipe's `image`. If none shows food, use `image`.
 
 ## 2. Get the recipe text
 
@@ -51,14 +58,27 @@ the cook's face. Use the chosen `url` as the recipe's `image`. If none shows foo
 - **The description has no recipe but `captions` isn't empty:** read the transcript in the built-in browser (the `mcp__Claude_Browser__*` tools), the way a viewer would. If those tools aren't available, as in a cloud session, stop and tell the user this video needs a computer with the Claude desktop app, because its recipe is only in the transcript.
   1. `preview_start` with the video's `url`.
   2. If a cookie banner appears, click **Reject all**. Never accept cookies or sign in.
-  3. Click the description's **more** button, then **Show transcript**.
-  4. Read the text with `javascript_tool`:
+  3. Run this with `javascript_tool`. It pauses the video, opens the description and its
+     **Show transcript** panel, and returns the transcript's text, all in one call:
      ```js
-     [...document.querySelectorAll('ytd-transcript-segment-renderer, transcript-segment-view-model')]
+     const wait = (ms) => new Promise(r => setTimeout(r, ms));
+     const read = () => [...document.querySelectorAll('ytd-transcript-segment-renderer, transcript-segment-view-model')]
        .map(e => e.innerText.split('\n').filter(Boolean).pop()).join(' ')
-       .replace(/\[(Music|Hudba)\]/gi, '').replace(/\s+/g, ' ').trim()
+       .replace(/\[(Music|Hudba|Applause|Potlesk)\]/gi, '').replace(/\s+/g, ' ').trim();
+     document.querySelector('video')?.pause();
+     document.querySelector('#description-inline-expander #expand, tp-yt-paper-button#expand')?.click();
+     let text = '';
+     for (let i = 0; i < 20 && !text; i++) {
+       await wait(500);
+       [...document.querySelectorAll('button')].find(b => /show transcript|zobrazit přepis/i.test(b.innerText || b.getAttribute('aria-label') || ''))?.click();
+       text = read();
+     }
+     text || 'NO TRANSCRIPT'
      ```
-     If that returns nothing, use `find` with "transcript" and `get_page_text` instead.
+  4. If it returns `NO TRANSCRIPT`, open it by hand: click the description's **more** button, then
+     **Show transcript** (scroll it into view first if the click misses), and run the `read` part
+     again. If that still returns nothing, use `find` with "transcript" and `get_page_text`.
+  5. Close the tab as soon as you have the text.
 - **No recipe in the description and no captions:** stop. Tell the user there's no text to work from, and that they can paste the recipe into the app's ingredient box instead.
 - Don't use `yt-dlp`, YouTube's app interfaces or other ways around YouTube's limits.
 
@@ -126,6 +146,8 @@ step for `dev`.
    ```
    node --env-file-if-exists=.env scripts/import.ts --search usda "cottage cheese"
    ```
+   It prints one numbered line per result: name, kcal per 100 g (or ml), and density and piece
+   weight when known. Several searches can run in one command, joined with `;`.
    - Use `usda` for basic foods, searched in English, even for a Czech recipe. Pick the plain, raw
      or generic entry that matches the recipe (such as "Cheese, cottage, lowfat, 2% milkfat" or
      "Oil, olive, salad or cooking"), not a branded or prepared dish.
@@ -135,20 +157,22 @@ step for `dev`.
    - The nutrition values must come from these results. Never make them up, and never copy them
      from a web page or an AI answer. A web search may only help you understand what an ingredient
      is, so you search for the right food.
-4. Save the chosen result as a food, as JSON on stdin:
+4. Save the chosen result as a food, giving the same search and the result's number:
    ```
-   node --env-file-if-exists=.env scripts/import.ts --save-food < "<food.json>"
+   node --env-file-if-exists=.env scripts/import.ts --save-food-from usda "cottage cheese" 2 --name "Cottage sýr" [--pc 50] [--density 1.03]
    ```
-   Keep every field of the result, but change:
-   - `name`: a short plain name in the recipe's language, in its basic form: "Cottage sýr",
+   It keeps every field of the result, with:
+   - `--name`: a short plain name in the recipe's language, in its basic form: "Cottage sýr",
      "Vejce", "Olivový olej", "Avokádo".
-   - `pieceGrams`, when the recipe counts the ingredient in pieces (`pc`): the eaten weight of one
-     piece, such as an egg 50, an avocado 150, a garlic clove 4. Otherwise keep the result's value.
-   - `density` (grams per ml), when the recipe measures it by volume (ml, spoons, cups) and the
-     result has none: oil 0.92, milk 1.03, honey 1.42, water-like liquids 1. Otherwise keep it.
+   - `--pc`, when the recipe counts the ingredient in pieces (`pc`): the eaten weight of one
+     piece in grams, such as an egg 50, an avocado 150, a garlic clove 4.
+   - `--density` (grams per ml), when the recipe measures it by volume (ml, spoons, cups): oil 0.92,
+     milk 1.03, honey 1.42, water-like liquids 1. It's used only when the result has none.
 
-   It prints the saved food with its `id`. Save one food per different food; reuse it when two
-   ingredients are the same food, such as olive oil in the bread and in a dip.
+   It prints the saved food's `id` and name, and the result it came from. Check that this is the
+   result you chose. Save one food per different food; reuse it when two ingredients are the same
+   food, such as olive oil in the bread and in a dip. Several saves can run in one command.
+   (`--save-food < food.json` still saves a food written by hand from a search result.)
 5. In the recipe file, write each linked ingredient as an object instead of a line:
    `{"line": "240 g cottage sýra, nebo tvaroh", "foodId": "<id>"}`.
 
@@ -189,4 +213,4 @@ Then tell them briefly:
 - the foods you saved, and which source they came from
 - the ingredients left without a food, which don't count calories, and that they can link one by editing the recipe
 
-Close the browser tab you opened.
+Close the browser tab you opened, if it's still open.

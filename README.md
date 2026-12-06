@@ -100,7 +100,7 @@ Then, in Claude Code, opened in this folder, type:
 
     /youtube-recipe https://www.youtube.com/watch?v=… [cs|en]
 
-Claude reads the video's description and, when the recipe isn't there, the video's transcript in
+Several links in one command are imported one after another. Claude reads the video's description and, when the recipe isn't there, the video's transcript in
 the browser pane. It then writes the recipe and saves it, with the thumbnail as its photo. The
 optional `cs` or `en` sets the recipe's language. Amounts Claude had to estimate are marked
 "estimated". Videos with neither a recipe in the description nor captions can't be imported.
