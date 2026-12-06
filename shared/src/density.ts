@@ -89,6 +89,7 @@ const SPICES = new Set([
   'majoranky', 'kopr', 'kopru', 'petrzelka', 'petrzelky', 'bobkovy list', 'bobkove listy', 'bobkoveho listu',
   'hrebicek', 'hrebicku', 'nove koreni', 'noveho koreni', 'koriandr', 'koriandru', 'fenykl', 'fenyklu', 'kardamom',
   'kardamomu', 'badyan', 'vanilka', 'vanilky', 'vanilkovy extrakt', 'koreni',
+  'baking soda', 'bicarbonate of soda', 'jedla soda',
 ])
 
 /** Whole spices that recipes count in pieces, such as "2 bay leaves". */
@@ -124,8 +125,12 @@ export function inCalorieFreeList(name: string, foods: readonly string[]): boole
 export function isCalorieFree(name: string, unit?: string | null, spoon = false, extra: readonly string[] = []): boolean {
   if (inCalorieFreeList(name, extra)) return true
   const core = coreName(name)
-  if (unit === 'pc') return WHOLE_SPICES.has(core)
-  if (NO_CALORIES.has(core) || SPICES.has(core) || WHOLE_SPICES.has(core)) return true
+  // Any case or number counts, such as "kajenského pepře" for "kajenský pepř".
+  const stemmed = stems(core)
+  const known = (list: Set<string>, stemList: Set<string>) =>
+    list.has(core) || (stemList.has(stemmed) && !stemmed.split(' ').some((w) => AMBIGUOUS.has(w)))
+  if (unit === 'pc') return known(WHOLE_SPICES, WHOLE_SPICE_STEMS)
+  if (known(NO_CALORIES, NO_CALORIE_STEMS) || known(SPICES, SPICE_STEMS) || known(WHOLE_SPICES, WHOLE_SPICE_STEMS)) return true
   // "papriky" or "česnek" can be a vegetable or a spice. It's a spice when it's
   // ground or dried, or measured with a spoon.
   const dry = spoon || /\b(ground|dried|powdered|mlet[yaeo]\w*|susen[yaeo]\w*)\b/.test(normalize(name))
@@ -134,6 +139,12 @@ export function isCalorieFree(name: string, unit?: string | null, spoon = false,
 const VEGETABLE_SPICES = new Set([
   'papriky', 'paprik', 'cesnek', 'cesneku', 'cibule', 'cibuli', 'zazvor', 'zazvoru', 'garlic', 'onion', 'red pepper',
 ])
+const stemSet = (names: Set<string>) => new Set([...names].map(stems))
+const NO_CALORIE_STEMS = stemSet(NO_CALORIES)
+const SPICE_STEMS = stemSet(SPICES)
+const WHOLE_SPICE_STEMS = stemSet(WHOLE_SPICES)
+/** Words that can be a vegetable, such as "papriky", so only the exact names above make them a spice. */
+const AMBIGUOUS = new Set([...VEGETABLE_SPICES].flatMap((n) => stems(n).split(' ')))
 /** Liquids are measured by volume in metric recipes too, so they stay in ml. */
 const LIQUID_WORDS = new Set([
   'water', 'milk', 'buttermilk', 'cream', 'oil', 'vinegar', 'sauce', 'syrup', 'juice', 'stock', 'broth', 'wine', 'extract',
