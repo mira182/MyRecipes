@@ -299,16 +299,17 @@ describe('API', () => {
     const entry = listed.find((r: { id: string }) => r.id === recipeId)
     expect(entry).toMatchObject({
       language: null, missing: ['en', 'cs'],
-      text: { title: 'Rýže', ingredients: [{ name: 'rice', note: '', section: '' }], steps: ['Cook.'] },
+      text: { title: 'Rýže', ingredients: [{ name: 'rice', note: '', section: '' }], steps: ['Cook.'], tags: ['rychle'] },
     })
     expect((await eveKey('GET', '/api/import/translations')).body.some((r: { id: string }) => r.id === recipeId)).toBe(false)
 
-    const english = { language: 'en', title: 'Rice', ingredients: [{ name: 'long-grain rice', note: 'rinsed', section: '' }], steps: ['Cook it.'] }
+    const english = { language: 'en', title: 'Rice', ingredients: [{ name: 'long-grain rice', note: 'rinsed', section: '' }], steps: ['Cook it.'], tags: ['Quick'] }
     const body = { hash: entry.hash, language: 'cs', translations: [english] }
     const url = `/api/import/translations/${recipeId}`
     expect((await eveKey('PUT', url, body)).status).toBe(404)
     expect((await benKey('PUT', url, { ...body, hash: 'old' })).body).toEqual({ error: 'changed' })
     expect((await benKey('PUT', url, { ...body, translations: [{ ...english, steps: [] }] })).status).toBe(400)
+    expect((await benKey('PUT', url, { ...body, translations: [{ ...english, tags: [] }] })).status).toBe(400)
     expect((await benKey('PUT', url, { ...body, translations: [{ ...english, language: 'cs' }] })).status).toBe(400)
     expect((await benKey('PUT', url, body)).body).toEqual({ saved: ['en'] })
     expect((await benKey('GET', '/api/import/translations')).body.some((r: { id: string }) => r.id === recipeId)).toBe(false)
@@ -321,7 +322,7 @@ describe('API', () => {
       ingredients: [{ name: 'rice', amount: 200, unit: 'g', foodId, food: { kcal: 350 } }],
     })
     expect(translateRecipe(stored, 'en')).toMatchObject({
-      title: 'Rice', steps: ['Cook it.'],
+      title: 'Rice', steps: ['Cook it.'], tags: ['Quick'],
       ingredients: [{ name: 'long-grain rice', note: 'rinsed', amount: 200, unit: 'g', foodId, food: { kcal: 350 } }],
     })
     expect(translateRecipe(stored, 'cs')).toBe(stored)
@@ -334,6 +335,8 @@ describe('API', () => {
     expect(await shown()).toMatchObject({ language: 'cs', translations: [] })
     expect((await benKey('GET', '/api/import/translations')).body.find((r: { id: string }) => r.id === recipeId))
       .toMatchObject({ language: 'cs', missing: ['en'] })
+    await anna.call('PUT', `/api/recipes/${recipeId}`, recipe({ ingredients, shared: true, tags: ['rychle', 'rýže'] }))
+    expect((await shown()).translations).toEqual([]) // So does a new tag.
     await anna.call('PUT', `/api/recipes/${recipeId}`, recipe({ ingredients, shared: true }))
     expect((await shown()).translations).toEqual([english]) // The same text again matches the translation.
   })

@@ -47,6 +47,7 @@ const translationInput = z.object({
   title: line(200).min(1),
   ingredients: z.array(z.object({ name: line(200).min(1), note: line(500).default(''), section: line(100).default('') })),
   steps: z.array(line(5000).min(1)),
+  tags: z.array(line(40).min(1)),
 })
 export const translationsInput = z.object({
   /** The `hash` from `untranslated`. */
@@ -60,7 +61,7 @@ export type TranslationsInput = z.infer<typeof translationsInput>
 /**
  * Saves a recipe's language and its translations. Throws HttpError 404 if the user can't see the
  * recipe, 409 'changed' if its texts changed since `hash` was read, and 400 if a translation
- * doesn't have one text for each ingredient and step, or is into the recipe's own language.
+ * doesn't have one text for each ingredient, step and tag, or is into the recipe's own language.
  */
 export async function saveTranslations(userId: string, recipeId: string, input: TranslationsInput): Promise<{ saved: LanguageCode[] }> {
   return transaction(async (db) => {
@@ -71,7 +72,8 @@ export async function saveTranslations(userId: string, recipeId: string, input: 
     const text = recipeText(recipe)
     if (textHash(text) !== input.hash) throw new HttpError(409, 'changed')
     const languages = input.translations.map((t) => t.language)
-    const fits = (t: RecipeTranslation) => t.ingredients.length === text.ingredients.length && t.steps.length === text.steps.length
+    const fits = (t: RecipeTranslation) => t.ingredients.length === text.ingredients.length && t.steps.length === text.steps.length &&
+      t.tags.length === text.tags.length
     if (languages.includes(input.language) || new Set(languages).size !== languages.length || !input.translations.every(fits)) {
       throw new HttpError(400, 'invalid')
     }
@@ -80,9 +82,9 @@ export async function saveTranslations(userId: string, recipeId: string, input: 
     await db.query('delete from recipe_translations where recipe_id = $1 and language = $2', [recipeId, input.language])
     for (const t of input.translations) {
       await db.query(
-        `insert into recipe_translations (recipe_id, language, title, ingredients, steps, text_hash) values ($1, $2, $3, $4, $5, $6)
-         on conflict (recipe_id, language) do update set title = $3, ingredients = $4, steps = $5, text_hash = $6`,
-        [recipeId, t.language, t.title, JSON.stringify(t.ingredients), t.steps, input.hash])
+        `insert into recipe_translations (recipe_id, language, title, ingredients, steps, tags, text_hash) values ($1, $2, $3, $4, $5, $6, $7)
+         on conflict (recipe_id, language) do update set title = $3, ingredients = $4, steps = $5, tags = $6, text_hash = $7`,
+        [recipeId, t.language, t.title, JSON.stringify(t.ingredients), t.steps, t.tags, input.hash])
     }
     return { saved: languages }
   })

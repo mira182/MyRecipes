@@ -59,7 +59,7 @@ export async function visibleRecipes(db: Db, userId: string, id?: string): Promi
        ), '[]') as ingredients,
        coalesce((
          select json_agg(json_build_object('language', t.language, 'title', t.title, 'ingredients', t.ingredients,
-           'steps', t.steps, 'hash', t.text_hash) order by t.language)
+           'steps', t.steps, 'tags', t.tags, 'hash', t.text_hash) order by t.language)
          from recipe_translations t where t.recipe_id = r.id
        ), '[]') as translations
      from recipes r join users u on u.id = r.owner_id

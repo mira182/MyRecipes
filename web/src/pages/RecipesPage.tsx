@@ -33,7 +33,7 @@ export function RecipesPage() {
     [recipes.data])
   const found = filterRecipes(all, filter, user.id, (r) => {
     const o = original.get(r.id)!
-    const words = o === r ? [] : [o.title, ...o.steps, ...o.ingredients.map((i) => `${i.name} ${i.note}`)]
+    const words = o === r ? [] : [o.title, ...o.tags, ...o.steps, ...o.ingredients.map((i) => `${i.name} ${i.note}`)]
     return [t(`categories.${r.category}`), ...r.meals.map((m) => t(`meals.${m}`)), ...words].join(' ')
   })
   const results = pantry.length ? rankByPantry(found, pantry) : found.map((recipe) => ({ recipe, have: 0, needed: 0 }))

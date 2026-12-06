@@ -67,6 +67,8 @@ export interface RecipeText {
   title: string
   ingredients: { name: string; note: string; section: string }[]
   steps: string[]
+  /** One for each of the recipe's tags, in the same order. */
+  tags: string[]
 }
 export interface RecipeTranslation extends RecipeText { language: LanguageCode }
 
