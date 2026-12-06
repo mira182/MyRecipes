@@ -105,10 +105,15 @@ the browser pane. It then writes the recipe and saves it, with the thumbnail as 
 optional `cs` or `en` sets the recipe's language. Amounts Claude had to estimate are marked
 "estimated". Videos with neither a recipe in the description nor captions can't be imported.
 
-The saving step works on its own too. It takes a JSON file whose ingredients are lines of text;
-the file format is described at the top of `server/src/importRecipe.ts`:
+**From your phone**, use a Claude Code cloud session instead. In the cloud environment's settings,
+add the same two lines as environment variables, and allow network access to your app's address
+and to YouTube. A cloud session has no browser pane, so it can only import videos whose description
+has the recipe.
 
-    docker compose exec -T app node server/src/importRecipe.ts --dry-run < recipe.json
+The saving step works on its own too. It takes a JSON file whose ingredients are lines of text;
+the file format is described at the top of `server/src/recipeImport.ts`:
+
+    node --env-file-if-exists=.env scripts/import.ts --dry-run < recipe.json
 
 ## Change it
 

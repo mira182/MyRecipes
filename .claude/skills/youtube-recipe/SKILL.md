@@ -17,15 +17,18 @@ Run every command from the repository root.
 Unless `cs` or `en` was given, use the language chosen in the account's Settings:
 
 ```
-node --env-file=.env scripts/import.ts --account
+node --env-file-if-exists=.env scripts/import.ts --account
 ```
 
 (For `dev`: `node --env-file=.env.dev server/src/importRecipe.ts --account`.)
 
-This saves to the app at `IMPORT_URL` with the import key `IMPORT_KEY`, both in `.env`. If the
-script says they're missing or the key is refused, stop and tell the user to create a key in the
-app's Settings, under **Import key**, and put both lines in `.env`. Never ask them to paste the key
-into the chat. This prints `{"email": …, "language": "cs"}`. If `language` is null, the account has never opened the app since this was added. Use the video's language then, and tell the user that opening the app once saves their language.
+The real app is at `IMPORT_URL`, reached with the import key `IMPORT_KEY`. Both come from `.env` on
+a computer, or from environment variables, such as a Claude Code cloud environment's. If the script
+says they're missing or the key is refused, stop and tell the user to create a key in the app's
+Settings, under **Import key**, and set both, in `.env` or the environment. Never ask them to paste
+the key into the chat.
+
+`--account` prints `{"email": …, "language": "cs"}`. If `language` is null, the account has never opened the app since this was added. Use the video's language then, and tell the user that opening the app once saves their language.
 
 Write the whole recipe in that language: title, ingredient names and notes, and steps. Translate when the video is in another language. Tags too, except names of dishes or cuisines that don't translate.
 
@@ -40,7 +43,7 @@ This prints JSON with `url`, `title`, `channel`, `minutes` (video length), `imag
 ## 2. Get the recipe text
 
 - **The description has an ingredient list:** use it as the main source. Still read the transcript (below) when amounts, portions or steps are missing from it.
-- **The description has no recipe but `captions` isn't empty:** read the transcript in the built-in browser (the `mcp__Claude_Browser__*` tools), the way a viewer would:
+- **The description has no recipe but `captions` isn't empty:** read the transcript in the built-in browser (the `mcp__Claude_Browser__*` tools), the way a viewer would. If those tools aren't available, as in a cloud session, stop and tell the user this video needs a computer with the Claude desktop app, because its recipe is only in the transcript.
   1. `preview_start` with the video's `url`.
   2. If a cookie banner appears, click **Reject all**. Never accept cookies or sign in.
   3. Click the description's **more** button, then **Show transcript**.
@@ -98,7 +101,7 @@ Rules:
 For the real app (default):
 
 ```
-node --env-file=.env scripts/import.ts --dry-run < "<recipe.json>"
+node --env-file-if-exists=.env scripts/import.ts --dry-run < "<recipe.json>"
 ```
 
 For `dev`: `node --env-file=.env.dev server/src/importRecipe.ts --dry-run < "<recipe.json>"`.
