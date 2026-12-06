@@ -1,7 +1,12 @@
-// Usage: node scripts/youtube.ts <YouTube link>
+// Usage: node scripts/youtube.ts <YouTube link> [folder]
 // Prints the video's title, description and which captions exist, as JSON, for the /youtube-recipe command.
+// With a folder, it also saves the thumbnail and three frames from the video there, so the command can
+// look at them and pick one that shows the food.
 // YouTube doesn't let scripts download captions, so the command reads them in the browser pane
 // from the video's "Show transcript" panel when the description has no recipe.
+
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 
 const AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36'
 interface Track { languageCode: string, kind?: string }
@@ -44,22 +49,42 @@ async function thumbnail(id: string): Promise<string> {
   return res?.ok ? large : `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
 }
 
+/**
+ * The thumbnail, and the frames YouTube takes from about a quarter, half and three quarters of
+ * the video, which often show the finished dish when the thumbnail shows the cook. Saved in `folder`.
+ */
+async function pictures(id: string, image: string, folder: string): Promise<{ url: string, file: string }[]> {
+  const large = image.endsWith('/maxresdefault.jpg')
+  const urls = [image, ...[1, 2, 3].map((n) => `https://i.ytimg.com/vi/${id}/${large ? 'maxres' : 'hq'}${n}.jpg`)]
+  const saved = await Promise.all(urls.map(async (url) => {
+    const res = await fetch(url).catch(() => null)
+    if (!res?.ok) return null
+    const file = join(folder, `${id}-${url.split('/').pop()}`)
+    await writeFile(file, Buffer.from(await res.arrayBuffer()))
+    return { url, file }
+  }))
+  return saved.filter((p) => p !== null)
+}
+
 async function main() {
   const link = process.argv[2] ?? ''
+  const folder = process.argv[3]
   const id = videoId(link)
   if (!id) throw new Error('That is not a YouTube video link.')
   const p = await player(id)
   const details = p.videoDetails
   if (!details) throw new Error(p.playabilityStatus?.reason ?? 'The video is not available.')
   const tracks = p.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? []
+  const image = await thumbnail(id)
   console.log(JSON.stringify({
     url: `https://www.youtube.com/watch?v=${id}`,
     title: details.title,
     channel: details.author,
     minutes: Math.round(Number(details.lengthSeconds) / 60),
-    image: await thumbnail(id),
+    image,
     description: details.shortDescription,
     captions: tracks.map((t) => `${t.languageCode}${t.kind === 'asr' ? ' (automatic)' : ''}`),
+    ...(folder ? { pictures: await pictures(id, image, folder) } : {}),
   }, null, 2))
 }
 

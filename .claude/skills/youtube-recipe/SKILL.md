@@ -35,10 +35,15 @@ Write the whole recipe in that language: title, ingredient names and notes, and 
 ## 1. Read the video's details
 
 ```
-node scripts/youtube.ts "<link>"
+node scripts/youtube.ts "<link>" "<scratchpad directory>"
 ```
 
-This prints JSON with `url`, `title`, `channel`, `minutes` (video length), `image` (thumbnail), `description` and `captions` (the caption languages that exist). It never downloads captions, because YouTube refuses them to scripts.
+This prints JSON with `url`, `title`, `channel`, `minutes` (video length), `image` (thumbnail), `description`, `captions` (the caption languages that exist) and `pictures`. It never downloads captions, because YouTube refuses them to scripts.
+
+**Choose the picture.** `pictures` lists the thumbnail and three frames from the video, each with its
+`url` and the `file` it was saved to. Look at each file with the Read tool, and pick the one that
+best shows the finished dish, or failing that the food being made. The thumbnail often shows only
+the cook's face. Use the chosen `url` as the recipe's `image`. If none shows food, use `image`.
 
 ## 2. Get the recipe text
 
@@ -84,7 +89,7 @@ Rules:
 - `tags`: 2–5 short lower-case words, such as cuisine, method or main ingredient. No category names.
 - `servings`: the number the video gives. If it gives none, estimate from the amounts and tell the user.
 - `minutes`: total cooking time from the recipe, not the length of the video. Use `null` if you can't tell.
-- `image`: the `image` value from step 1. `sourceUrl`: the `url` value from step 1.
+- `image`: the picture you chose in step 1. `sourceUrl`: the `url` value from step 1.
 - **Ingredients:** one line each, as "amount unit name, note".
   - Keep the original units, such as cups, tbsp, oz or °F. The app converts them to metric, just as when text is pasted into the form.
   - For a spoken amount ("about a cup of water"), use it.
@@ -166,6 +171,7 @@ Give the user the link: the real app prints the full address; for `dev`, it's `h
 
 Then tell them briefly:
 - the number of portions
+- which picture you used, if not the thumbnail
 - any amounts you estimated
 - any US units that were converted
 - the foods you saved, and which source they came from
