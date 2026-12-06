@@ -194,3 +194,12 @@ export function ConfirmButton({ label, question, action, className = 'danger', d
     </>
   )
 }
+
+/** Whether a recipe's link is a YouTube video. */
+export function isYouTube(url: string): boolean {
+  try {
+    return /(^|\.)(youtube\.com|youtu\.be)$/.test(new URL(url).hostname)
+  } catch {
+    return false
+  }
+}

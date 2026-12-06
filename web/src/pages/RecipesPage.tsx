@@ -7,7 +7,7 @@ import {
 } from '@myrecipes/shared'
 import { useHousehold, useRecipes, useUser } from '../api.ts'
 import { RecipeImage } from '../RecipeImage.tsx'
-import { ChipInput, Field, NumberInput, Pending, useFormat } from '../ui.tsx'
+import { ChipInput, Field, isYouTube, NumberInput, Pending, useFormat } from '../ui.tsx'
 
 // Kept while the app is open, so the search is still there after viewing a recipe.
 const remembered: { filter: RecipeFilter; pantry: string[]; open: boolean } = { filter: EMPTY_FILTER, pantry: [], open: false }
@@ -31,8 +31,9 @@ export function RecipesPage() {
     [t(`categories.${r.category}`), ...r.meals.map((m) => t(`meals.${m}`))].join(' '))
   const results = pantry.length ? rankByPantry(found, pantry) : found.map((recipe) => ({ recipe, have: 0, needed: 0 }))
 
-  // Shows a dot on the Filters button. Text and meals aren't included, as they're always visible.
-  const { text: _, meals: _meals, ...details } = filter
+  // Shows a dot on the Filters button. Text, meals and the sauces button aren't included, as they're always visible.
+  const sauces = filter.category === 'sauce'
+  const { text: _, meals: _meals, ...details } = { ...filter, category: sauces ? '' : filter.category }
   const { text: __, meals: __meals, ...emptyDetails } = EMPTY_FILTER
   const detailed = pantry.length > 0 || JSON.stringify(details) !== JSON.stringify(emptyDetails)
 
@@ -51,7 +52,8 @@ export function RecipesPage() {
       </div>
       <div className="row" role="group" aria-labelledby="suitable-for">
         <strong id="suitable-for">{t('search.suitableFor')}</strong>
-        <button aria-pressed={filter.meals.length === 0} onClick={() => set({ meals: [] })}>{t('search.any')}</button>
+        <button aria-pressed={filter.meals.length === 0 && !sauces}
+          onClick={() => set({ meals: [], ...(sauces ? { category: '' as const } : {}) })}>{t('search.any')}</button>
         {MEALS.map((m) => {
           const on = filter.meals.includes(m)
           return (
@@ -61,6 +63,8 @@ export function RecipesPage() {
             </button>
           )
         })}
+        {/* A shortcut for the sauces category, the same as choosing it under Filters. */}
+        <button aria-pressed={sauces} onClick={() => set({ category: sauces ? '' : 'sauce' })}>{t('categories.sauce')}</button>
       </div>
       {open && (
         <div className="panel stack">
@@ -111,6 +115,12 @@ export function RecipesPage() {
               <li key={recipe.id}>
                 <RecipeCard recipe={recipe} mine={recipe.ownerId === user.id}
                   match={needed ? t('search.match', { have, needed }) : ''} />
+                {/* Beside the card's link, not inside it: a link can't hold another link. */}
+                {recipe.sourceUrl && isYouTube(recipe.sourceUrl) && (
+                  <a className="card-video small" href={recipe.sourceUrl} target="_blank" rel="noreferrer">
+                    ▶ {t('recipe.openVideo')}
+                  </a>
+                )}
               </li>
             ))}
           </ul>

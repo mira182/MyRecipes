@@ -5,7 +5,7 @@ import { bySection, recipeNutrition, scaleAmount, scaleText, toShoppingItems, ty
 import { api, useAction, useRecipes, useUser } from '../api.ts'
 import { PlanDialog } from '../PlanDialog.tsx'
 import { RecipeImage } from '../RecipeImage.tsx'
-import { ConfirmButton, ErrorText, NumberInput, Pending, useFormat } from '../ui.tsx'
+import { ConfirmButton, ErrorText, isYouTube, NumberInput, Pending, useFormat } from '../ui.tsx'
 
 export function RecipePage() {
   const { id } = useParams()
@@ -123,14 +123,6 @@ function RecipeDetail({ recipe }: { recipe: Recipe }) {
       {planning && <PlanDialog recipeId={recipe.id} onClose={() => setPlanning(false)} />}
     </article>
   )
-}
-
-function isYouTube(url: string): boolean {
-  try {
-    return /(^|\.)(youtube\.com|youtu\.be)$/.test(new URL(url).hostname)
-  } catch {
-    return false
-  }
 }
 
 /** Text with its metric amounts adjusted for the chosen portions. Changed amounts are bold. */
