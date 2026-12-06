@@ -403,6 +403,19 @@ describe('API', () => {
     expect((await ben.call('GET', '/api/shopping')).body).toHaveLength(2)
   })
 
+  it('ticks and unticks the whole shared list in one request', async () => {
+    await eve.call('POST', '/api/shopping', { items: [{ name: 'Bread', amount: null, unit: null }] })
+    const checkedOf = async (user: typeof anna) => (await user.call('GET', '/api/shopping')).body.map((i: any) => i.checked)
+    expect((await anna.call('PATCH', '/api/shopping', { checked: 'yes' })).status).toBe(400)
+    expect((await anna.call('PATCH', '/api/shopping', { checked: true })).status).toBe(200)
+    expect(await checkedOf(ben)).toEqual([true, true])
+    expect(await checkedOf(eve)).toEqual([false])
+    expect((await ben.call('PATCH', '/api/shopping', { checked: false })).status).toBe(200)
+    expect(await checkedOf(anna)).toEqual([false, false])
+    const [bread] = (await eve.call('GET', '/api/shopping')).body
+    await eve.call('DELETE', `/api/shopping/${bread.id}`)
+  })
+
   it('plans meals privately and never loses an existing plan when it can\'t make a new one', async () => {
     const week = '/api/plan?from=2026-12-07&to=2026-12-13'
     const entry = { date: '2026-12-07', meal: 'dinner', recipeId, servings: 1 }

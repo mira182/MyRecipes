@@ -111,6 +111,14 @@ export function planningRoutes(app: FastifyInstance) {
     return { ok: true }
   })
 
+  /** Ticks or unticks every item in the list at once. */
+  app.patch('/api/shopping', async (req) => {
+    const { checked } = parse(z.object({ checked: z.boolean() }), req.body)
+    const owner = await listOwner(pool, req.user.id)
+    await pool.query(`update shopping_items set checked = $2 where ${owner.where} and checked <> $2`, [owner.id, checked])
+    return { ok: true }
+  })
+
   app.patch('/api/shopping/:id', async (req) => {
     const { checked } = parse(z.object({ checked: z.boolean() }), req.body)
     const owner = await listOwner(pool, req.user.id)

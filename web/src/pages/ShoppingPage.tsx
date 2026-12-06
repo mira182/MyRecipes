@@ -22,6 +22,7 @@ export function ShoppingPage() {
   }
   const toggle = (item: ShoppingItem) =>
     action.run(() => api('PATCH', `/shopping/${item.id}`, { checked: !item.checked }), 'shopping')
+  const allChecked = !!list.data?.length && list.data.every((i) => i.checked)
 
   return (
     <div className="stack">
@@ -51,12 +52,15 @@ export function ShoppingPage() {
               </li>
             ))}
           </ul>
-          {list.data.some((i) => i.checked) && (
-            <div>
+          <div className="row">
+            <button disabled={action.busy} onClick={() => action.run(() => api('PATCH', '/shopping', { checked: !allChecked }), 'shopping')}>
+              {t(allChecked ? 'shopping.untickAll' : 'shopping.tickAll')}
+            </button>
+            {list.data.some((i) => i.checked) && (
               <ConfirmButton label={t('shopping.clear')} question={t('shopping.clearQuestion')} disabled={action.busy}
                 action={() => void action.run(() => api('DELETE', '/shopping/checked'), 'shopping')} />
-            </div>
-          )}
+            )}
+          </div>
         </>
       )}
     </div>
