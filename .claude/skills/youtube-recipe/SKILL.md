@@ -216,11 +216,19 @@ Then run the same command without `--dry-run`.
 - If the recipe was imported before, it refuses. Ask the user before running again with `--replace`.
 - "Saved without an image" is only a warning, because the recipe itself was saved.
 
-## 6. Report
+## 6. Translate
+
+So people who use the app in the other language see the recipe in theirs, translate what you just
+saved, following `.claude/skills/translate-recipes/SKILL.md` (steps 1–3, with `dev` for `dev`).
+You already know the recipe's language, so set `language` to the one you wrote it in. Its list may
+include other untranslated recipes: translate those too.
+
+## 7. Report
 
 Give the user the link: the real app prints the full address; for `dev`, it's `http://localhost:3000` + the printed path.
 
 Then tell them briefly:
+- that the recipe was also saved in the other language
 - the number of portions
 - which picture you used, if not the thumbnail
 - any amounts you estimated
