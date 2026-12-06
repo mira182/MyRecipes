@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { addDays, MEALS, type Meal } from '@myrecipes/shared'
-import { api, useAction, useRecipes } from './api.ts'
+import { api, useAction, useRecipes, useShownRecipe } from './api.ts'
 import { Dialog, ErrorText, Field, NumberInput, useFormat } from './ui.tsx'
 
 /** Today's date on this device, as YYYY-MM-DD. */
@@ -15,7 +15,8 @@ export function PlanDialog(props: { recipeId?: string; date?: string; meal?: Mea
   const { t } = useTranslation()
   const format = useFormat()
   const action = useAction()
-  const recipes = useRecipes().data ?? []
+  const shown = useShownRecipe()
+  const recipes = (useRecipes().data ?? []).map(shown)
   const preset = recipes.find((r) => r.id === props.recipeId)
   const [recipeId, setRecipeId] = useState(props.recipeId ?? '')
   const [date, setDate] = useState(props.date ?? today())

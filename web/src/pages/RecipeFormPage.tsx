@@ -191,6 +191,7 @@ function RecipeForm({ recipe, foods, canShare, allRecipes }: {
     <>
       <form className="stack" onSubmit={submit} noValidate>
         <h1>{t(recipe ? 'form.editTitle' : 'form.newTitle')}</h1>
+        {recipe?.translations.length ? <p className="notice small">{t('form.editingOriginal')}</p> : null}
         <section className="panel stack">
           <Field label={t('form.title')}>
             <input value={form.title} maxLength={200} onChange={(e) => set({ title: e.target.value })} />

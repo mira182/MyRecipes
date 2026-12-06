@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import {
   addDays, MEALS, recipeNutrition, toShoppingItems, type Meal, type PlanEntry, type Recipe,
 } from '@myrecipes/shared'
-import { api, useAction, usePlan, useRecipes, useUser } from '../api.ts'
+import { api, useAction, usePlan, useRecipes, useShownRecipe, useUser } from '../api.ts'
 import { PlanDialog, today } from '../PlanDialog.tsx'
 import { ConfirmButton, ErrorText, Field, NumberInput, Pending, Toggles, useFormat } from '../ui.tsx'
 
@@ -25,7 +25,8 @@ export function PlanPage() {
   const days = Array.from({ length: 7 }, (_, i) => addDays(from, i))
   const plan = usePlan(from, addDays(from, 6))
   const recipes = useRecipes()
-  const byId = new Map((recipes.data ?? []).map((r) => [r.id, r]))
+  const shown = useShownRecipe()
+  const byId = new Map((recipes.data ?? []).map((r) => [r.id, shown(r)]))
   const entries = (plan.data ?? []).flatMap((entry) => {
     const recipe = byId.get(entry.recipeId)
     return recipe ? [{ entry, recipe }] : []

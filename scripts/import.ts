@@ -5,6 +5,8 @@
 //        node --env-file-if-exists=.env scripts/import.ts --search usda|off "<food name>"
 //        node --env-file-if-exists=.env scripts/import.ts --save-food < food.json
 //        node --env-file-if-exists=.env scripts/import.ts --save-food-from usda|off "<food name>" <n> --name "<name>" [--pc <g>] [--density <g/ml>]
+//        node --env-file-if-exists=.env scripts/import.ts --untranslated
+//        node --env-file-if-exists=.env scripts/import.ts --save-translation < translation.json
 //
 // Needs IMPORT_URL (the app's address, such as https://recipes.example.com) and IMPORT_KEY (made in
 // the app's Settings, under Import key), in .env or as environment variables. The file's format is described in
@@ -18,6 +20,10 @@
 // piece weight. --save-food saves one food, such as a search result, and prints it with its id.
 // --save-food-from runs the same search and saves result <n> under a new name in one step, with the
 // piece weight (--pc) and the density (--density, kept if the result has one) when given.
+//
+// For /translate-recipes: --untranslated prints, as JSON, the recipes the account can see (its
+// household's included) that need a translation, and --save-translation saves one. Its format is in
+// server/src/translations.ts: { "id", "hash", "language", "translations": [...] }.
 
 const base = process.env.IMPORT_URL?.replace(/\/+$/, '')
 const key = process.env.IMPORT_KEY?.trim()
@@ -36,6 +42,7 @@ async function call(method: string, path: string, body?: unknown) {
   if (data?.error === 'badKey') throw new Error('The app refused IMPORT_KEY. Create a new key in the app\'s Settings, under Import key.')
   if (data?.error === 'usdaKeyMissing') throw new Error('The app has no USDA key, so only --search off works.')
   if (data?.error === 'searchBusy' || data?.error === 'searchFailed') throw new Error('The food search is unavailable or busy. Try again in a minute.')
+  if (data?.error === 'changed') throw new Error('The recipe was edited since --untranslated read it. Run --untranslated again and translate its new text.')
   if (data?.error === 'exists') throw new Error(`${data.message}\nRun again with --replace to overwrite it.`)
   throw new Error(data?.message ?? `The app answered ${res.status}${data?.error ? ` (${data.error})` : ''}.`)
 }
@@ -73,6 +80,10 @@ async function main() {
       ({ id, name, basis, kcal, density, pieceGrams }))))
     return
   }
+  if (process.argv.includes('--untranslated')) {
+    console.log(JSON.stringify(await call('GET', '/import/translations'), null, 1))
+    return
+  }
   const search = process.argv.indexOf('--search')
   if (search >= 0) {
     const [source, query] = process.argv.slice(search + 1)
@@ -102,6 +113,13 @@ async function main() {
     return
   }
   const input = await stdin()
+  if (process.argv.includes('--save-translation')) {
+    const { id, ...body } = input as { id?: string }
+    if (typeof id !== 'string') throw new Error('The translation file needs the recipe's "id".')
+    const result = await call('PUT', `/import/translations/${encodeURIComponent(id)}`, body)
+    console.log(`Saved ${result.saved.join(', ') || 'the language only'}: ${base}/recipes/${id}`)
+    return
+  }
   if (process.argv.includes('--save-food')) {
     const food = await call('POST', '/import/foods', input).catch((err: Error) => {
       throw new Error(err.message.includes('(invalid)') ? 'The food is not valid. It needs the fields of a --search result.' : err.message)

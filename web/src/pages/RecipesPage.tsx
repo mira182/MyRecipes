@@ -5,7 +5,7 @@ import {
   CATEGORIES, EMPTY_FILTER, filterRecipes, MEALS, normalize, rankByPantry, recipeNutrition,
   type Recipe, type RecipeFilter,
 } from '@myrecipes/shared'
-import { useHousehold, useRecipes, useUser } from '../api.ts'
+import { useHousehold, useRecipes, useShownRecipe, useUser } from '../api.ts'
 import { RecipeImage } from '../RecipeImage.tsx'
 import { ChipInput, Field, isYouTube, NumberInput, Pending, useFormat } from '../ui.tsx'
 
@@ -16,6 +16,7 @@ export function RecipesPage() {
   const { t } = useTranslation()
   const user = useUser()
   const recipes = useRecipes()
+  const shown = useShownRecipe()
   const household = useHousehold()
   const [filter, setFilter] = useState(remembered.filter)
   const [pantry, setPantry] = useState(remembered.pantry)
@@ -23,12 +24,18 @@ export function RecipesPage() {
   Object.assign(remembered, { filter, pantry, open })
   const set = (change: Partial<RecipeFilter>) => setFilter((f) => ({ ...f, ...change }))
 
-  const all = recipes.data ?? []
+  const originals = recipes.data ?? []
+  const all = originals.map(shown)
+  // Translated recipes can still be found by their original words.
+  const original = new Map(originals.map((r) => [r.id, r]))
   const tags = useMemo(
     () => [...new Map(all.flatMap((r) => r.tags).map((tag) => [normalize(tag), tag])).values()].sort((a, b) => a.localeCompare(b)),
     [recipes.data])
-  const found = filterRecipes(all, filter, user.id, (r) =>
-    [t(`categories.${r.category}`), ...r.meals.map((m) => t(`meals.${m}`))].join(' '))
+  const found = filterRecipes(all, filter, user.id, (r) => {
+    const o = original.get(r.id)!
+    const words = o === r ? [] : [o.title, ...o.steps, ...o.ingredients.map((i) => `${i.name} ${i.note}`)]
+    return [t(`categories.${r.category}`), ...r.meals.map((m) => t(`meals.${m}`)), ...words].join(' ')
+  })
   const results = pantry.length ? rankByPantry(found, pantry) : found.map((recipe) => ({ recipe, have: 0, needed: 0 }))
 
   // Shows a dot on the Filters button. Text, meals and the sauces button aren't included, as they're always visible.

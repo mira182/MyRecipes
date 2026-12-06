@@ -1,14 +1,15 @@
 // The import key and the import API that /youtube-recipe uses through scripts/import.ts.
 // A key can only add, check and replace recipes in its own account, read the account's language,
-// and list, look up and add foods, so recipes count calories.
+// list, look up and add foods, so recipes count calories, and translate the recipes it can see.
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { pool } from './db.ts'
-import { HttpError } from './http.ts'
+import { HttpError, idFrom, parse } from './http.ts'
 import { searchFoods } from './foodSearch.ts'
 import { AlreadyImported, importRecipe, invalidMessage, UnknownFood, type ImportUser } from './recipeImport.ts'
 import { createFood, foodSearchLimit, listFoods, searchQuery } from './recipes.ts'
 import { hashToken, newToken } from './security.ts'
+import { saveTranslations, translationsInput, untranslated } from './translations.ts'
 
 // Keys are 256 bits and can't be guessed, so the limit only stops runaway scripts. Importing one
 // recipe can take a dozen calls: checking it, saving it and adding its foods.
@@ -72,4 +73,11 @@ export function importRoutes(app: FastifyInstance) {
     return searchFoods(...searchQuery(req.query))
   })
   app.post('/api/import/foods', limited, async (req) => createFood((await userForKey(req)).id, req.body))
+
+  // The recipes the account can see, its household's included, that need a translation, and saving one.
+  app.get('/api/import/translations', limited, async (req) => untranslated((await userForKey(req)).id))
+  app.put('/api/import/translations/:id', limited, async (req) => {
+    const user = await userForKey(req)
+    return saveTranslations(user.id, idFrom(req.params), parse(translationsInput, req.body))
+  })
 }

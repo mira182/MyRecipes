@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import pg from 'pg'
 import sharp from 'sharp'
-import { MIN_PASSWORD_LENGTH, type FoodInput, type RecipeInput } from '@myrecipes/shared'
+import { MIN_PASSWORD_LENGTH, translateRecipe, type FoodInput, type RecipeInput } from '@myrecipes/shared'
 import { buildApp } from '../src/app.ts'
 import { migrate, pool } from '../src/db.ts'
 import { MAX_IMAGE_BYTES } from '../src/images.ts'
@@ -285,6 +285,57 @@ describe('API', () => {
     expect((await ben.call('PUT', `/api/recipes/${recipeId}`, recipe())).status).toBe(404)
     expect((await ben.call('DELETE', `/api/recipes/${recipeId}`)).status).toBe(404)
     expect((await eve.call('POST', '/api/recipes', recipe({ shared: true }))).body).toEqual({ error: 'noHousehold' })
+  })
+
+  it('stores translations of the recipes a key can see, and drops them when the text changes', async () => {
+    const keyed = async (who: typeof anna) => {
+      const key = (await who.call('POST', '/api/me/import-key')).body.key as string
+      return (method: Method, url: string, body?: object) => client().call(method, url, body, { authorization: `Bearer ${key}` })
+    }
+    const benKey = await keyed(ben)
+    const eveKey = await keyed(eve)
+    // Ben sees Anna's recipe through the household, so he can translate it. Eve can't.
+    const listed = (await benKey('GET', '/api/import/translations')).body
+    const entry = listed.find((r: { id: string }) => r.id === recipeId)
+    expect(entry).toMatchObject({
+      language: null, missing: ['en', 'cs'],
+      text: { title: 'Rýže', ingredients: [{ name: 'rice', note: '', section: '' }], steps: ['Cook.'] },
+    })
+    expect((await eveKey('GET', '/api/import/translations')).body.some((r: { id: string }) => r.id === recipeId)).toBe(false)
+
+    const english = { language: 'en', title: 'Rice', ingredients: [{ name: 'long-grain rice', note: 'rinsed', section: '' }], steps: ['Cook it.'] }
+    const body = { hash: entry.hash, language: 'cs', translations: [english] }
+    const url = `/api/import/translations/${recipeId}`
+    expect((await eveKey('PUT', url, body)).status).toBe(404)
+    expect((await benKey('PUT', url, { ...body, hash: 'old' })).body).toEqual({ error: 'changed' })
+    expect((await benKey('PUT', url, { ...body, translations: [{ ...english, steps: [] }] })).status).toBe(400)
+    expect((await benKey('PUT', url, { ...body, translations: [{ ...english, language: 'cs' }] })).status).toBe(400)
+    expect((await benKey('PUT', url, body)).body).toEqual({ saved: ['en'] })
+    expect((await benKey('GET', '/api/import/translations')).body.some((r: { id: string }) => r.id === recipeId)).toBe(false)
+
+    // The recipe itself is unchanged: the translation only replaces texts, shown by the web app.
+    const shown = async () => (await anna.call('GET', '/api/recipes')).body.find((r: { id: string }) => r.id === recipeId)
+    const stored = await shown()
+    expect(stored).toMatchObject({
+      title: 'Rýže', language: 'cs', translations: [english],
+      ingredients: [{ name: 'rice', amount: 200, unit: 'g', foodId, food: { kcal: 350 } }],
+    })
+    expect(translateRecipe(stored, 'en')).toMatchObject({
+      title: 'Rice', steps: ['Cook it.'],
+      ingredients: [{ name: 'long-grain rice', note: 'rinsed', amount: 200, unit: 'g', foodId, food: { kcal: 350 } }],
+    })
+    expect(translateRecipe(stored, 'cs')).toBe(stored)
+
+    // Changing an amount keeps the translation. Changing a text makes it out of date until translated again.
+    const ingredients = [{ ...recipe().ingredients[0]!, foodId }]
+    await anna.call('PUT', `/api/recipes/${recipeId}`, recipe({ ingredients: [{ ...ingredients[0]!, amount: 300 }], shared: true }))
+    expect((await shown()).translations).toEqual([english])
+    await anna.call('PUT', `/api/recipes/${recipeId}`, recipe({ ingredients, shared: true, steps: ['Cook well.'] }))
+    expect(await shown()).toMatchObject({ language: 'cs', translations: [] })
+    expect((await benKey('GET', '/api/import/translations')).body.find((r: { id: string }) => r.id === recipeId))
+      .toMatchObject({ language: 'cs', missing: ['en'] })
+    await anna.call('PUT', `/api/recipes/${recipeId}`, recipe({ ingredients, shared: true }))
+    expect((await shown()).translations).toEqual([english]) // The same text again matches the translation.
   })
 
   it('stores images safely, and shows them only to people who can see the recipe', async () => {

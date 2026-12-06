@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import { bySection, recipeNutrition, scaleAmount, scaleText, toShoppingItems, type Nutrition, type Recipe } from '@myrecipes/shared'
-import { api, useAction, useRecipes, useUser } from '../api.ts'
+import { api, useAction, useRecipes, useShownRecipe, useUser } from '../api.ts'
 import { PlanDialog } from '../PlanDialog.tsx'
 import { RecipeImage } from '../RecipeImage.tsx'
 import { ConfirmButton, ErrorText, isYouTube, NumberInput, Pending, useFormat } from '../ui.tsx'
@@ -18,8 +18,11 @@ export function RecipePage() {
   return <div className="stack"><p>{t('errors.notFound')}</p><Link to="/recipes">{t('recipe.back')}</Link></div>
 }
 
-function RecipeDetail({ recipe }: { recipe: Recipe }) {
+function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
   const { t } = useTranslation()
+  const translated = useShownRecipe()(original)
+  const [showOriginal, setShowOriginal] = useState(false)
+  const recipe = showOriginal ? original : translated
   const format = useFormat()
   const user = useUser()
   const navigate = useNavigate()
@@ -60,6 +63,14 @@ function RecipeDetail({ recipe }: { recipe: Recipe }) {
             ...(recipe.shared ? [t('recipe.sharedLabel')] : []),
           ].join(' · ')}
         </p>
+        {translated !== original && original.language && (
+          <p className="small muted row">
+            {t(showOriginal ? 'recipe.original' : 'recipe.translatedFrom', { language: t(`recipe.languages.${original.language}`) })}
+            <button className="quiet" onClick={() => setShowOriginal(!showOriginal)}>
+              {t(showOriginal ? 'recipe.showTranslation' : 'recipe.showOriginal')}
+            </button>
+          </p>
+        )}
         {recipe.tags.length > 0 && <div className="row">{recipe.tags.map((tag) => <span className="chip" key={tag}>{tag}</span>)}</div>}
         {recipe.sourceUrl && (
           <a href={recipe.sourceUrl} target="_blank" rel="noreferrer">

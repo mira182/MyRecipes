@@ -42,7 +42,10 @@
     "openSource": "Original recipe", "openVideo": "Watch on YouTube", "sharedLabel": "Shared", "toShopping": "Add to shopping list", "toPlan": "Add to plan",
     "addedToShopping": "Added to the shopping list.",
     "deleteQuestion": "Delete this recipe? It will also disappear from meal plans. This can't be undone.",
-    "scaledHint": "Amounts in bold have been adjusted for the number of portions you chose."
+    "scaledHint": "Amounts in bold have been adjusted for the number of portions you chose.",
+    "translatedFrom": "Translated from {{language}}.", "original": "The original, in {{language}}.",
+    "showOriginal": "Show the original", "showTranslation": "Show the translation",
+    "languages": { "en": "English", "cs": "Czech" }
   },
   "nutrition": {
     "perPortion": "per portion", "total_one": "{{value}} for {{portions}} portion",
@@ -51,7 +54,8 @@
     "incomplete": "Calories are incomplete. Not counted: {{names}}."
   },
   "form": {
-    "newTitle": "New recipe", "editTitle": "Edit recipe", "title": "Recipe name", "minutes": "Total time (minutes)",
+    "newTitle": "New recipe", "editTitle": "Edit recipe",
+    "editingOriginal": "You're editing the recipe as it was written. After you save, it's shown in other languages again once its translation is updated with /translate-recipes.", "title": "Recipe name", "minutes": "Total time (minutes)",
     "meals": "Suitable for (used by the meal planner)", "tags": "Tags", "source": "Link to the original recipe (optional)",
     "photo": "Photo", "photoPreview": "Photo preview", "addPhoto": "Add photo", "changePhoto": "Change photo", "removePhoto": "Remove photo",
     "photoHint": "JPEG, PNG or WebP, up to 15 MB. Location data is removed when you save. Wide photos look best on the recipe list.",
@@ -159,6 +163,7 @@
   "errors": {
     "server": "Something went wrong. Please try again.", "offline": "Can't connect. Check your connection and try again.",
     "invalid": "Some of the values aren't valid. Please check them.", "notFound": "This doesn't exist, or you don't have access to it.",
+    "changed": "The recipe was changed in the meantime. Please try again.",
     "forbidden": "This request isn't allowed.", "badKey": "The import key is wrong or was deleted.", "signedOut": "Please sign in again.",
     "tooMany": "Too many attempts. Wait a minute and try again.", "badLogin": "Wrong email or password.",
     "badPassword": "Your current password is wrong.", "emailTaken": "An account with this email already exists.",

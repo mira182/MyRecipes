@@ -1,10 +1,11 @@
 import type { FastifyInstance } from 'fastify'
-import { CATEGORIES, FOOD_CATEGORIES, FOOD_SOURCES, MEALS, UNITS, normalize, type Food, type Recipe, type RecipeInput } from '@myrecipes/shared'
+import { CATEGORIES, FOOD_CATEGORIES, FOOD_SOURCES, MEALS, UNITS, normalize, recipeText, type Food, type Recipe, type RecipeInput } from '@myrecipes/shared'
 import { z } from 'zod'
 import { pool, transaction, type Db } from './db.ts'
 import { searchFoods } from './foodSearch.ts'
 import { householdId } from './households.ts'
 import { HttpError, idFrom, mustAffect, parse } from './http.ts'
+import { currentTranslations } from './translations.ts'
 
 const text = (max: number) => z.string().trim().min(1).max(max)
 const positive = (max: number) => z.number().positive().max(max)
@@ -47,7 +48,7 @@ export async function visibleRecipes(db: Db, userId: string, id?: string): Promi
   const { rows } = await db.query(
     `select r.id, r.owner_id as "ownerId", u.name as "ownerName", r.household_id is not null as shared,
        r.title, r.category, r.meals, r.tags, r.servings, r.minutes, r.source_url as "sourceUrl", r.steps,
-       r.updated_at as "updatedAt",
+       r.updated_at as "updatedAt", r.language,
        (select version from recipe_images m where m.recipe_id = r.id) as image,
        coalesce((
          select json_agg(json_build_object(
@@ -55,11 +56,16 @@ export async function visibleRecipes(db: Db, userId: string, id?: string): Promi
            'ignoreCalories', i.ignore_calories, 'section', i.section,
            'food', case when f.id is null then null else json_build_object(${FOOD('f')}) end) order by i.position)
          from recipe_ingredients i left join foods f on f.id = i.food_id where i.recipe_id = r.id
-       ), '[]') as ingredients
+       ), '[]') as ingredients,
+       coalesce((
+         select json_agg(json_build_object('language', t.language, 'title', t.title, 'ingredients', t.ingredients,
+           'steps', t.steps, 'hash', t.text_hash) order by t.language)
+         from recipe_translations t where t.recipe_id = r.id
+       ), '[]') as translations
      from recipes r join users u on u.id = r.owner_id
      where ${VISIBLE} and ($2::uuid is null or r.id = $2)
      order by lower(r.title), r.id`, [userId, id ?? null])
-  return rows
+  return rows.map((r) => ({ ...r, translations: currentTranslations(recipeText(r), r.language, r.translations) }))
 }
 
 export async function assertVisible(db: Db, userId: string, recipeId: string) {

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { Food, Household, PlanEntry, Recipe, ShoppingItem, User } from '@myrecipes/shared'
+import { useTranslation } from 'react-i18next'
+import { translateRecipe, type Food, type Household, type PlanEntry, type Recipe, type ShoppingItem, type User } from '@myrecipes/shared'
 
 /** `code` matches a text in the errors section of the locale files. */
 export class ApiError extends Error {
@@ -64,7 +65,13 @@ export const useUser = () => useMe().data as User
 /** Saves the user's own list of foods without calories, which also updates their recipes. */
 export const saveCalorieFree = (foods: string[]) => api<User>('PUT', '/me/calorie-free', { foods })
 
+/** Recipes as saved, in the language they were written in. Use `useShownRecipe` to show them. */
 export const useRecipes = () => useQuery({ queryKey: ['recipes'], queryFn: () => api<Recipe[]>('GET', '/recipes') })
+/** Shows a recipe in the app's language, if it has a translation into it. Not for editing, which changes the original. */
+export function useShownRecipe() {
+  const { i18n } = useTranslation()
+  return (recipe: Recipe) => translateRecipe(recipe, i18n.language)
+}
 export const useFoods = () => useQuery({ queryKey: ['foods'], queryFn: () => api<Food[]>('GET', '/foods') })
 export const useHousehold = () => useQuery({
   queryKey: ['household'],

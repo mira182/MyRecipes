@@ -62,8 +62,20 @@ export interface RecipeInput extends RecipeBase {
   shared: boolean
   ingredients: IngredientInput[]
 }
+/** The texts of a recipe that are translated. Ingredients are in the recipe's order, one for each. */
+export interface RecipeText {
+  title: string
+  ingredients: { name: string; note: string; section: string }[]
+  steps: string[]
+}
+export interface RecipeTranslation extends RecipeText { language: LanguageCode }
+
 export interface Recipe extends RecipeBase {
   id: string
+  /** The language the recipe is written in. Null until it's first translated. */
+  language: LanguageCode | null
+  /** Translations into other languages, made with /translate-recipes. Only those still matching the recipe's text. */
+  translations: RecipeTranslation[]
   ownerId: string
   ownerName: string
   shared: boolean
