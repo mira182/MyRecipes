@@ -88,6 +88,9 @@ export function FoodDialog({ food, onClose }: { food?: Food; onClose: () => void
   )
 }
 
+/** The same product can be written with leading zeros or without (a UPC-A code inside an EAN-13 one). */
+const sameBarcode = (a: string, b: string) => a.replace(/^0+/, '') === b.replace(/^0+/, '')
+
 const TABS = ['saved', 'barcode', 'off', 'usda', 'new'] as const
 type Tab = (typeof TABS)[number]
 
@@ -101,6 +104,12 @@ export function FoodPicker({ name, onPick, onClose }: { name: string; onPick: (f
   const [tab, setTab] = useState<Tab>(() => (saved.some((f) => nameMatches(f.name, name)) ? 'saved' : 'off'))
   const [results, setResults] = useState<FoodInput[] | null>(null)
   const [chosen, setChosen] = useState<FoodInput | null>(null)
+  /** Picks the saved copy of a food found online instead of saving it a second time. */
+  function choose(food: FoodInput) {
+    const existing = saved.find((f) => f.source === food.source && f.sourceId === food.sourceId)
+    if (existing) onPick(existing)
+    else setChosen(food)
+  }
 
   async function search(e: FormEvent) {
     e.preventDefault()
@@ -121,10 +130,13 @@ export function FoodPicker({ name, onPick, onClose }: { name: string; onPick: (f
     setMissing('')
     action.setError('')
     if (!isValidBarcode(code)) return action.setError('barcodeInvalid')
+    // A product already saved, from Open Food Facts or typed in from its packaging, is used as it is.
+    const existing = saved.find((f) => f.source !== 'usda' && f.sourceId !== null && sameBarcode(f.sourceId, code))
+    if (existing) return onPick(existing)
     // Barcode lookups use the Open Food Facts product database.
     const found = await action.run(() =>
       api<FoodInput[]>('GET', `/food-search?${new URLSearchParams({ source: 'off', q: code })}`))
-    if (found?.[0]) setChosen(found[0])
+    if (found?.[0]) choose(found[0])
     else if (found) setMissing(code)
   }
 
@@ -207,7 +219,7 @@ export function FoodPicker({ name, onPick, onClose }: { name: string; onPick: (f
           <ErrorText code={action.error} />
           {results?.length === 0 && <p>{t('food.noResults')}</p>}
           {results?.map((f) => (
-            <button type="button" className="result" key={f.sourceId} onClick={() => setChosen(f)}><span>{f.name}</span>{value(f)}</button>
+            <button type="button" className="result" key={f.sourceId} onClick={() => choose(f)}><span>{f.name}</span>{value(f)}</button>
           ))}
         </>
       )}
