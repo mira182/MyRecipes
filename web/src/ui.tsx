@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { displayAmount, normalize, parseNumber, type Unit } from '@myrecipes/shared'
 import { errorCode } from './api.ts'
@@ -20,7 +20,28 @@ export function useFormat() {
     },
     day: (date: string) => new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'numeric', timeZone: 'UTC' })
       .format(new Date(`${date}T00:00:00Z`)),
+    shortDay: (date: string) => new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' })
+      .format(new Date(`${date}T00:00:00Z`)),
   }
+}
+
+/** Keeps text on one line, shrinking its font when it would not fit the space it is given. */
+export function FitText({ children, className }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const fit = () => {
+      el.style.fontSize = ''
+      const ratio = el.clientWidth / el.scrollWidth
+      if (ratio < 1) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * ratio}px`
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(el)
+    return () => observer.disconnect()
+  })
+  return <strong ref={ref} className={className ? `fit ${className}` : 'fit'}>{children}</strong>
 }
 
 export function ErrorText({ code }: { code: string }) {

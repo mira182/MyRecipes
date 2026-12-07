@@ -6,7 +6,7 @@ import {
 } from '@myrecipes/shared'
 import { api, useAction, usePlan, useRecipes, useShownRecipe, useUser } from '../api.ts'
 import { PlanDialog, today } from '../PlanDialog.tsx'
-import { ConfirmButton, ErrorText, Field, NumberInput, Pending, Toggles, useFormat } from '../ui.tsx'
+import { ConfirmButton, ErrorText, Field, FitText, NumberInput, Pending, Toggles, useFormat } from '../ui.tsx'
 
 function monday(date: string): string {
   return addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7))
@@ -56,9 +56,9 @@ export function PlanPage() {
   return (
     <div className="stack">
       <h1>{t('plan.title')}</h1>
-      <div className="row between">
+      <div className="row nowrap between">
         <button className="icon" aria-label={t('plan.previous')} onClick={() => move(addDays(from, -7))}>←</button>
-        <strong>{format.day(from)} – {format.day(addDays(from, 6))}</strong>
+        <FitText>{format.shortDay(from)} – {format.shortDay(addDays(from, 6))}</FitText>
         <button className="icon" aria-label={t('plan.next')} onClick={() => move(addDays(from, 7))}>→</button>
       </div>
       <section className="panel stack">

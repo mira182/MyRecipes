@@ -22,6 +22,10 @@ main { max-width: 72rem; margin: 0 auto; padding: 1.25rem 1rem calc(6rem + env(s
 .stack-s { display: flex; flex-direction: column; gap: 0.4rem; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
 .between { justify-content: space-between; }
+.row.nowrap { flex-wrap: nowrap; }
+.row.nowrap > * { flex-shrink: 0; }
+.row.nowrap > .fit { flex: 1 1 0; min-width: 0; }
+.fit { white-space: nowrap; overflow: hidden; text-align: center; }
 .grow { flex: 1 1 10rem; min-width: 0; }
 .fields { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); align-items: end; }
 .columns { display: grid; gap: 1rem; align-items: start; }
