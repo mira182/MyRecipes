@@ -126,7 +126,7 @@
   "shopping": {
     "title": "Shopping list", "sharedWith": "Shared with: {{name}}", "add": "Add an item", "placeholder": "For example: 2 l milk",
     "empty": "Your shopping list is empty.", "clear": "Remove ticked items",
-    "tickAll": "Tick all", "untickAll": "Untick all",
+    "all": "All items",
     "clearQuestion": "Remove all ticked items from the list?"
   },
   "settings": {

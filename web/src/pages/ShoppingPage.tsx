@@ -23,6 +23,7 @@ export function ShoppingPage() {
   const toggle = (item: ShoppingItem) =>
     action.run(() => api('PATCH', `/shopping/${item.id}`, { checked: !item.checked }), 'shopping')
   const allChecked = !!list.data?.length && list.data.every((i) => i.checked)
+  const someChecked = !!list.data?.some((i) => i.checked)
 
   return (
     <div className="stack">
@@ -39,6 +40,14 @@ export function ShoppingPage() {
       {!list.data ? <Pending query={list} /> : list.data.length === 0 ? <p className="panel">{t('shopping.empty')}</p> : (
         <>
           <ul className="panel lines">
+            <li className="row">
+              <label className="check grow">
+                <input type="checkbox" checked={allChecked} disabled={action.busy}
+                  ref={(el) => { if (el) el.indeterminate = someChecked && !allChecked }}
+                  onChange={() => action.run(() => api('PATCH', '/shopping', { checked: !allChecked }), 'shopping')} />
+                <span className="muted">{t('shopping.all')}</span>
+              </label>
+            </li>
             {list.data.map((item) => (
               <li className="row" key={item.id}>
                 <label className="check grow">
@@ -52,15 +61,12 @@ export function ShoppingPage() {
               </li>
             ))}
           </ul>
-          <div className="row">
-            <button disabled={action.busy} onClick={() => action.run(() => api('PATCH', '/shopping', { checked: !allChecked }), 'shopping')}>
-              {t(allChecked ? 'shopping.untickAll' : 'shopping.tickAll')}
-            </button>
-            {list.data.some((i) => i.checked) && (
+          {someChecked && (
+            <div>
               <ConfirmButton label={t('shopping.clear')} question={t('shopping.clearQuestion')} disabled={action.busy}
                 action={() => void action.run(() => api('DELETE', '/shopping/checked'), 'shopping')} />
-            )}
-          </div>
+            </div>
+          )}
         </>
       )}
     </div>

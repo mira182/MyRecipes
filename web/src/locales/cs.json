@@ -134,7 +134,7 @@
   "shopping": {
     "title": "Nákupní seznam", "sharedWith": "Sdíleno s domácností: {{name}}", "add": "Přidat položku", "placeholder": "Například: 2 l mléka",
     "empty": "Nákupní seznam je prázdný.", "clear": "Odebrat zaškrtnuté položky",
-    "tickAll": "Zaškrtnout vše", "untickAll": "Zrušit zaškrtnutí všech",
+    "all": "Všechny položky",
     "clearQuestion": "Odebrat ze seznamu všechny zaškrtnuté položky?"
   },
   "settings": {
