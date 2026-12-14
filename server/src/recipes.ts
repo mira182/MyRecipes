@@ -59,6 +59,7 @@ export async function visibleRecipes(db: Db, userId: string, id?: string): Promi
        r.updated_at as "updatedAt", r.language,
        (select version from recipe_images m where m.recipe_id = r.id) as image,
        exists (select 1 from recipe_favourites v where v.user_id = $1 and v.recipe_id = r.id) as favourite,
+       exists (select 1 from recipe_bookmarks b where b.user_id = $1 and b.recipe_id = r.id) as bookmarked,
        (select max(c.cooked_at) from recipe_cooked c where c.user_id = $1 and c.recipe_id = r.id) as "lastCooked",
        coalesce((
          select json_agg(json_build_object(
@@ -159,7 +160,7 @@ export function recipeRoutes(app: FastifyInstance) {
     return { ok: true }
   })
 
-  // Favourites and cooking history are each person's own, for any recipe they can see.
+  // Favourites, bookmarks and cooking history are each person's own, for any recipe they can see.
   app.put('/api/recipes/:id/favourite', async (req) => {
     const id = idFrom(req.params)
     const { favourite } = parse(z.object({ favourite: z.boolean() }), req.body)
@@ -167,6 +168,15 @@ export function recipeRoutes(app: FastifyInstance) {
     await pool.query(favourite
       ? 'insert into recipe_favourites (user_id, recipe_id) values ($1, $2) on conflict do nothing'
       : 'delete from recipe_favourites where user_id = $1 and recipe_id = $2', [req.user.id, id])
+    return { ok: true }
+  })
+  app.put('/api/recipes/:id/bookmark', async (req) => {
+    const id = idFrom(req.params)
+    const { bookmarked } = parse(z.object({ bookmarked: z.boolean() }), req.body)
+    await assertVisible(pool, req.user.id, id)
+    await pool.query(bookmarked
+      ? 'insert into recipe_bookmarks (user_id, recipe_id) values ($1, $2) on conflict do nothing'
+      : 'delete from recipe_bookmarks where user_id = $1 and recipe_id = $2', [req.user.id, id])
     return { ok: true }
   })
   app.post('/api/recipes/:id/cooked', async (req) => {

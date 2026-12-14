@@ -277,8 +277,9 @@ dialog.cooking:not([open]) { display: none; }
 .cooking-step { font-size: clamp(1.4rem, 5vw, 2.2rem); line-height: 1.45; white-space: pre-line; }
 .cooking-nav { max-width: 48rem; width: 100%; margin: 0 auto; }
 .favourite { color: var(--color-primary); }
-/* The icons for a recipe: favourite, cooked, shopping list, plan, then edit and delete.
-   Under the title on phones, beside it on larger screens. Favourite and cooked are orange when on. */
+.favourite svg { vertical-align: -0.1em; }
+/* The icons for a recipe: favourite, bookmark, cooked, shopping list, plan, then edit and delete.
+   Under the title on phones, beside it on larger screens. Favourite, bookmark and cooked are orange when on. */
 .title-row { display: flex; flex-direction: column; gap: 0.4rem; }
 .title-actions { display: flex; align-items: center; gap: 0.25rem; margin-left: -0.5rem; }
 .title-actions-own { display: flex; gap: 0.25rem; margin-left: auto; }

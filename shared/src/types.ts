@@ -86,6 +86,8 @@ export interface Recipe extends RecipeBase {
   updatedAt: string
   /** Whether the signed-in person marked it as a favourite. Each person has their own. */
   favourite: boolean
+  /** Whether the signed-in person bookmarked it to try later. Each person has their own. */
+  bookmarked: boolean
   /** When the signed-in person last marked it as cooked, or null if never. */
   lastCooked: string | null
   ingredients: Ingredient[]

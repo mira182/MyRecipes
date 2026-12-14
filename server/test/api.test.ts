@@ -498,6 +498,19 @@ describe('API', () => {
     expect(await mine(ben)).toMatchObject({ favourite: false, lastCooked: null })
   })
 
+  it('keeps bookmarks for each person, apart from favourites', async () => {
+    const mine = async (who: typeof anna) => (await who.call('GET', '/api/recipes')).body.find((r: any) => r.id === recipeId)
+    expect(await mine(ben)).toMatchObject({ bookmarked: false })
+    expect((await ben.call('PUT', `/api/recipes/${recipeId}/bookmark`, { bookmarked: true })).status).toBe(200)
+    expect((await ben.call('PUT', `/api/recipes/${recipeId}/bookmark`, { bookmarked: true })).status).toBe(200)
+    expect((await ben.call('PUT', `/api/recipes/${recipeId}/bookmark`, { bookmarked: 'yes' })).status).toBe(400)
+    expect((await eve.call('PUT', `/api/recipes/${recipeId}/bookmark`, { bookmarked: true })).status).toBe(404)
+    expect(await mine(ben)).toMatchObject({ bookmarked: true, favourite: false })
+    expect(await mine(anna)).toMatchObject({ bookmarked: false })
+    expect((await ben.call('PUT', `/api/recipes/${recipeId}/bookmark`, { bookmarked: false })).status).toBe(200)
+    expect(await mine(ben)).toMatchObject({ bookmarked: false })
+  })
+
   it('puts removed shopping items back as they were', async () => {
     await anna.call('POST', '/api/shopping', { items: [{ name: 'Undo eggs', amount: 6, unit: 'pc' }, { name: 'Undo tea', amount: null, unit: null }] })
     const before = (await ben.call('GET', '/api/shopping')).body

@@ -55,6 +55,8 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
   }
   const toggleFavourite = () =>
     action.run(() => api('PUT', `/recipes/${recipe.id}/favourite`, { favourite: !recipe.favourite }), 'recipes')
+  const toggleBookmark = () =>
+    action.run(() => api('PUT', `/recipes/${recipe.id}/bookmark`, { bookmarked: !recipe.bookmarked }), 'recipes')
   async function markCooked() {
     const cooked = await action.run(() => api<{ id: string }>('POST', `/recipes/${recipe.id}/cooked`), 'recipes')
     if (cooked) notifyUndo(t('recipe.cookedNow'), () => api('DELETE', `/cooked/${cooked.id}`), 'recipes')
@@ -80,6 +82,11 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
           <button className="star" aria-pressed={recipe.favourite} aria-label={t('recipe.favourite')} disabled={action.busy}
             onClick={toggleFavourite}>
             <Icon size={26} paths={[ICONS.star]} filled={recipe.favourite} />
+          </button>
+          {/* A bookmark, filled when it's on the "to try" list. */}
+          <button className="star" aria-pressed={recipe.bookmarked} aria-label={t('recipe.bookmark')} title={t('recipe.bookmark')}
+            disabled={action.busy} onClick={toggleBookmark}>
+            <Icon size={26} paths={[ICONS.bookmark]} filled={recipe.bookmarked} />
           </button>
           <button className="star" aria-pressed={cookedToday} aria-label={t('recipe.markCooked')} disabled={action.busy}
             title={recipe.lastCooked ? t('recipe.lastCooked', { when: format.ago(recipe.lastCooked) }) : t('recipe.markCooked')}
@@ -210,6 +217,7 @@ export function NutritionSummary({ nutrition: n, servings, shown }: { nutrition:
 /** The icons beside a recipe's title. Each is drawn to fill about the same part of the 24×24 box. */
 const ICONS = {
   star: 'M12 2.5l2.9 5.9 6.6 1-4.75 4.6 1.1 6.5L12 17.4l-5.85 3.1 1.1-6.5L2.5 9.4l6.6-1z',
+  bookmark: 'M6 2.5h12v19l-6-4.5-6 4.5z',
   steam: 'M9 2.5v3M12 2v3.5M15 2.5v3',
   pot: 'M3 9.5h18M1.5 12.5H4M20 12.5h2.5M4 9.5v8a3.5 3.5 0 0 0 3.5 3.5h9a3.5 3.5 0 0 0 3.5-3.5v-8',
   cart: 'M2 2.5h2l2.7 12.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L22 7.5H5.2M8 21a1 1 0 1 0 0-.01M19 21a1 1 0 1 0 0-.01',

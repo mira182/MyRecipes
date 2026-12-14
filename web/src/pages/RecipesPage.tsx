@@ -42,6 +42,7 @@ export function RecipesPage() {
   const tagButtons = [...quickTags, ...filter.tags.filter((tag) => !quickTags.some((q) => normalize(q) === normalize(tag)))]
   // The Favourites button shows once there's a favourite, or while it's on.
   const hasFavourites = filter.favourites || all.some((r) => r.favourite)
+  const hasBookmarks = filter.bookmarks || all.some((r) => r.bookmarked)
   const toggleTag = (tag: string) => {
     if (chosen.has(normalize(tag))) return set({ tags: filter.tags.filter((x) => normalize(x) !== normalize(tag)) })
     rememberTags([tag])
@@ -54,10 +55,10 @@ export function RecipesPage() {
   }), sort)
   const results = pantry.length ? rankByPantry(found, pantry) : found.map((recipe) => ({ recipe, have: 0, needed: 0 }))
 
-  // Turns the Filters icon orange. Text, meals, tags, favourites and the sauces button aren't included, as they're always visible.
+  // Turns the Filters icon orange. Text, meals, tags, favourites, bookmarks and the sauces button aren't included, as they're always visible.
   const sauces = filter.category === 'sauce'
-  const { text: _, meals: _meals, tags: _tags, favourites: _favourites, ...details } = { ...filter, category: sauces ? '' : filter.category }
-  const { text: __, meals: __meals, tags: __tags, favourites: __favourites, ...emptyDetails } = EMPTY_FILTER
+  const { text: _, meals: _meals, tags: _tags, favourites: _favourites, bookmarks: _bookmarks, ...details } = { ...filter, category: sauces ? '' : filter.category }
+  const { text: __, meals: __meals, tags: __tags, favourites: __favourites, bookmarks: __bookmarks, ...emptyDetails } = EMPTY_FILTER
   const detailed = pantry.length > 0 || JSON.stringify(details) !== JSON.stringify(emptyDetails)
 
   return (
@@ -94,13 +95,16 @@ export function RecipesPage() {
         <button aria-pressed={sauces} onClick={() => set({ category: sauces ? '' : 'sauce' })}>{t('categories.sauce')}</button>
         </div>
       </div>
-      {(tagButtons.length > 0 || hasFavourites) && (
+      {(tagButtons.length > 0 || hasFavourites || hasBookmarks) && (
         // The same tags as under Filters: a recipe has to have all the chosen ones.
         <div className="filter-group" role="group" aria-labelledby="quick-tags">
           <strong id="quick-tags">{t('search.quickTags')}</strong>
           <div className="row pills">
           {hasFavourites && (
             <button aria-pressed={filter.favourites} onClick={() => set({ favourites: !filter.favourites })}>{t('search.favourites')}</button>
+          )}
+          {hasBookmarks && (
+            <button aria-pressed={filter.bookmarks} onClick={() => set({ bookmarks: !filter.bookmarks })}>{t('search.bookmarks')}</button>
           )}
           {tagButtons.map((tag) => (
             <button key={tag} aria-pressed={chosen.has(normalize(tag))} onClick={() => toggleTag(tag)}>{tag}</button>
@@ -185,7 +189,8 @@ function RecipeCard({ recipe, mine, match }: { recipe: Recipe; mine: boolean; ma
         {recipe.minutes !== null && ` · ${t('recipe.minutesValue', { value: format.number(recipe.minutes) })}`}
         {!mine && ` · ${recipe.ownerName}`}
       </span>
-      <h2>{recipe.favourite && <span className="favourite" title={t('recipe.favourite')}>★ </span>}{recipe.title}</h2>
+      <h2>{recipe.favourite && <span className="favourite" title={t('recipe.favourite')}>★ </span>}
+        {recipe.bookmarked && <span className="favourite" title={t('recipe.bookmark')}><Icon size={16} path={BOOKMARK} /> </span>}{recipe.title}</h2>
       {recipe.meals.length > 0 && (
         <span className="small muted">{t('search.suitableFor')}: {recipe.meals.map((m) => t(`meals.${m}`)).join(', ')}</span>
       )}
@@ -210,6 +215,8 @@ const SORT_ICONS: Record<RecipeSort, string> = {
   recentlyCooked: 'M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z',
   newest: 'M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z',
 }
+
+const BOOKMARK = 'M6 2.5h12v19l-6-4.5-6 4.5z'
 
 function Icon({ path, size = 22 }: { path: string; size?: number }) {
   return (

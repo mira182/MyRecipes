@@ -15,10 +15,12 @@ export interface RecipeFilter {
   owner: 'all' | 'mine' | 'household'
   /** Only the signed-in person's favourites. */
   favourites: boolean
+  /** Only the signed-in person's bookmarks. */
+  bookmarks: boolean
 }
 export const EMPTY_FILTER: RecipeFilter = {
   text: '', category: '', meals: [], tags: [], include: [], exclude: [],
-  maxKcal: null, maxMinutes: null, owner: 'all', favourites: false,
+  maxKcal: null, maxMinutes: null, owner: 'all', favourites: false, bookmarks: false,
 }
 
 export const RECIPE_SORTS = ['name', 'notCookedLately', 'recentlyCooked', 'newest'] as const
@@ -52,6 +54,7 @@ export function filterRecipes(
     if (f.owner === 'mine' && r.ownerId !== userId) return false
     if (f.owner === 'household' && !r.shared) return false
     if (f.favourites && !r.favourite) return false
+    if (f.bookmarks && !r.bookmarked) return false
     const tags = r.tags.map(normalize)
     if (!f.tags.every((t) => tags.includes(normalize(t)))) return false
     const has = (query: string) => r.ingredients.some((i) => nameMatches(i.name, query))

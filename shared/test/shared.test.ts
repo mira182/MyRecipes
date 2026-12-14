@@ -341,7 +341,7 @@ describe('favourites and cooking', () => {
   const list = [
     recipe({ id: 'b', title: 'Beans', lastCooked: '2026-12-01T18:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }),
     recipe({ id: 'a', title: 'Apples', lastCooked: null, updatedAt: '2026-03-01T00:00:00Z', favourite: true }),
-    recipe({ id: 'c', title: 'Curry', lastCooked: '2026-12-10T18:00:00Z', updatedAt: '2026-02-01T00:00:00Z' }),
+    recipe({ id: 'c', title: 'Curry', lastCooked: '2026-12-10T18:00:00Z', updatedAt: '2026-02-01T00:00:00Z', bookmarked: true }),
     recipe({ id: 'd', title: 'Dal', lastCooked: null, updatedAt: '2026-02-01T00:00:00Z' }),
   ]
   const ids = (sort: Parameters<typeof sortRecipes>[1]) => sortRecipes(list, sort).map((r) => r.id)
@@ -353,6 +353,9 @@ describe('favourites and cooking', () => {
   })
   it('filters by favourites', () => {
     expect(filterRecipes(list, { ...EMPTY_FILTER, favourites: true }, 'me').map((r) => r.id)).toEqual(['a'])
+  })
+  it('filters by bookmarks', () => {
+    expect(filterRecipes(list, { ...EMPTY_FILTER, bookmarks: true }, 'me').map((r) => r.id)).toEqual(['c'])
   })
   it('finds the ingredients a step mentions', () => {
     const ingredients = [{ name: 'kuřecí prsa' }, { name: 'olivový olej' }, { name: 'salt and pepper' }, { name: 'rice' }]
