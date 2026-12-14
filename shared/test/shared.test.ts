@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   addDays, autoTags, bySection, categoryFromOpenFoodFacts, categoryFromUsda, convertText, displayAmount, EMPTY_FILTER, filterRecipes,
   generatePlan, guessFoodCategory, inCalorieFreeList, isValidBarcode, parseIngredient, parseNumber,
-  rankByPantry, recipeNutrition, sameWord, scaleAmount, scaleText, withAutoTags, type Food, type Ingredient, type Recipe,
+  rankByPantry, recipeNutrition, sameWord, scaleAmount, scaleText, tagsByLastUse, withAutoTags, type Food, type Ingredient, type Recipe,
 } from '../src/index.ts'
 
 const food = (over: Partial<Food> = {}): Food => ({
@@ -295,5 +295,19 @@ describe('automatic tags', () => {
   it('can be searched for like any other tag', () => {
     const list = [recipe({ id: 'low' }), recipe({ id: 'high', ingredients: [ing({ amount: 1000 })] })].map((r) => withAutoTags(r))
     expect(filterRecipes(list, { ...EMPTY_FILTER, tags: ['keto'] }, 'me').map((r) => r.id)).toEqual(['low'])
+  })
+})
+
+describe('tagsByLastUse', () => {
+  const list = [
+    recipe({ tags: ['soup', 'Quick'], updatedAt: '2026-01-01T10:00:00Z' }),
+    recipe({ tags: ['quick', 'cake'], updatedAt: '2026-03-01T10:00:00Z' }),
+    recipe({ tags: ['asian'], updatedAt: '2026-02-01T10:00:00Z' }),
+  ]
+  it('lists each tag once, newest recipe change first', () => {
+    expect(tagsByLastUse(list)).toEqual(['cake', 'quick', 'asian', 'soup'])
+  })
+  it('puts recently searched tags first, leaving out those no recipe has', () => {
+    expect(tagsByLastUse(list, ['Soup', 'gone', 'asian'])).toEqual(['soup', 'asian', 'cake', 'quick'])
   })
 })

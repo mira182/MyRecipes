@@ -1,4 +1,4 @@
-import type { LanguageCode } from '@myrecipes/shared'
+import { normalize, type LanguageCode } from '@myrecipes/shared'
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import cs from './locales/cs.json'
@@ -51,4 +51,23 @@ export function setTheme(next: Theme) {
   theme = next
   store('theme', next)
   applyTheme()
+}
+
+/** Most tags remembered as recently searched by. */
+const MOST_RECENT_TAGS = 30
+let recentTags: string[] = (() => {
+  try {
+    const saved: unknown = JSON.parse(load('recentTags') ?? '[]')
+    return Array.isArray(saved) ? saved.filter((t): t is string => typeof t === 'string') : []
+  } catch { return [] }
+})()
+
+/** Tags last searched by on this device, the latest first. */
+export const getRecentTags = () => recentTags
+/** Remembers tags just searched by, so they're suggested first next time. */
+export function rememberTags(tags: string[]) {
+  if (!tags.length) return
+  const used = new Set(tags.map(normalize))
+  recentTags = [...tags, ...recentTags.filter((t) => !used.has(normalize(t)))].slice(0, MOST_RECENT_TAGS)
+  store('recentTags', JSON.stringify(recentTags))
 }

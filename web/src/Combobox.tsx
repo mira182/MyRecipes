@@ -11,7 +11,7 @@ export interface ComboOption {
  * A text box with a list of suggestions, which can be used with a keyboard, mouse
  * or touch. Typing is never limited to the suggestions.
  */
-export function Combobox({ value, onInput, options, onPick, label, placeholder, inputMode, maxLength, arrow, onLeave }: {
+export function Combobox({ value, onInput, options, onPick, label, placeholder, inputMode, maxLength, arrow, onLeave, onEnter }: {
   value: string
   onInput: (text: string) => void
   /** Already filtered for what's typed. */
@@ -25,6 +25,8 @@ export function Combobox({ value, onInput, options, onPick, label, placeholder, 
   arrow?: boolean
   /** Called when the focus leaves the box. */
   onLeave?: () => void
+  /** Called on Enter when something is typed and no suggestion is highlighted, such as to add what was typed. */
+  onEnter?: () => void
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
@@ -63,6 +65,10 @@ export function Combobox({ value, onInput, options, onPick, label, placeholder, 
             // Picks the highlighted suggestion instead of saving the form.
             e.preventDefault()
             pick(options[active]!)
+          } else if (e.key === 'Enter' && onEnter && value.trim()) {
+            e.preventDefault()
+            setOpen(false)
+            onEnter()
           } else if (e.key === 'Escape' && shown) {
             e.preventDefault()
             e.stopPropagation()

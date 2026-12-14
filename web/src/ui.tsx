@@ -100,15 +100,20 @@ export function NumberInput({ value, onChange, label, id, suggestions }: {
   )
 }
 
-/** A list of short texts. Enter, a comma or leaving the box adds one. */
-export function ChipInput({ label, values, onChange, suggestions = [] }: {
+/** Most suggestions listed under a ChipInput at once. */
+const MOST_SUGGESTIONS = 8
+
+/**
+ * A list of short texts. Enter, a comma or leaving the box adds one. `suggestions` are offered in
+ * the order given, such as the most recently used first, leaving out those already added.
+ */
+export function ChipInput({ label, values, onChange, suggestions }: {
   label: string
   values: string[]
   onChange: (values: string[]) => void
   suggestions?: string[]
 }) {
   const { t } = useTranslation()
-  const id = useId()
   const [text, setText] = useState('')
   const add = (raw: string) => {
     const next = [...values]
@@ -118,17 +123,28 @@ export function ChipInput({ label, values, onChange, suggestions = [] }: {
     setText('')
     if (next.length !== values.length) onChange(next)
   }
+  const type = (value: string) => (value.includes(',') ? add(value) : setText(value))
+  const typed = normalize(text.trim())
+  const added = new Set(values.map(normalize))
+  const options = (suggestions ?? [])
+    .filter((s) => !added.has(normalize(s)) && normalize(s).includes(typed))
+    .slice(0, MOST_SUGGESTIONS)
+    .map((s) => ({ key: s, label: s }))
   return (
     <div className="stack-s">
       <Field label={label}>
-        <input value={text} list={id} enterKeyHint="done" autoComplete="off" placeholder={t('common.chipHint')}
-          onChange={(e) => (e.target.value.includes(',') ? add(e.target.value) : setText(e.target.value))}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && text.trim()) { e.preventDefault(); add(text) }
-          }}
-          onBlur={() => add(text)} />
+        {suggestions ? (
+          <Combobox label={label} value={text} placeholder={t('common.chipHint')} options={options} onInput={type}
+            onPick={(o) => add(o.label)} onEnter={() => add(text)} onLeave={() => add(text)} />
+        ) : (
+          <input value={text} enterKeyHint="done" autoComplete="off" placeholder={t('common.chipHint')}
+            onChange={(e) => type(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && text.trim()) { e.preventDefault(); add(text) }
+            }}
+            onBlur={() => add(text)} />
+        )}
       </Field>
-      <datalist id={id}>{suggestions.map((s) => <option key={s} value={s} />)}</datalist>
       {values.length > 0 && (
         <div className="row">
           {values.map((v) => (

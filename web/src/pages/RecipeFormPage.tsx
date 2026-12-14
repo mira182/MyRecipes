@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
-  amountInBasis, CATEGORIES, convertText, isCalorieFree, MEALS, nameMatches, normalize, parseIngredient, recipeNutrition,
+  amountInBasis, CATEGORIES, convertText, isCalorieFree, MEALS, nameMatches, normalize, parseIngredient, recipeNutrition, tagsByLastUse,
   type Category, type Food, type Ingredient, type Recipe, type RecipeInput, type Unit,
 } from '@myrecipes/shared'
 import { api, queryClient, recipeImageUrl, saveCalorieFree, useAction, useFoods, useHousehold, useRecipes, useUser } from '../api.ts'
@@ -113,7 +113,8 @@ function RecipeForm({ recipe, foods, canShare, allRecipes }: {
     })
     return [...foods.map((food) => ({ food })), ...names.sort((a, b) => a.localeCompare(b)).map((name) => ({ name }))]
   }, [foods, allRecipes])
-  const tags = useMemo(() => [...new Set(allRecipes.flatMap((r) => r.tags))].sort(), [allRecipes])
+  // Tags of the recipes changed most recently come first.
+  const tags = useMemo(() => tagsByLastUse(allRecipes), [allRecipes])
   const filled = items.filter((i): i is Row => !isHeading(i) && Boolean(i.name.trim()))
   // Empty ingredient rows are left out, but headings stay.
   const kept = items.filter((i) => isHeading(i) || i.name.trim())

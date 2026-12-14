@@ -64,3 +64,23 @@ export function rankByPantry(recipes: Recipe[], pantry: string[]): PantryMatch[]
     .filter((m) => m.have > 0)
     .sort((a, b) => b.have / b.needed - a.have / a.needed || b.have - a.have)
 }
+
+/**
+ * Every tag of the recipes, once, for suggestions: those in `recent` first, in its order, then by the
+ * latest change to a recipe with the tag, newest first. Tags no recipe has any more are left out.
+ */
+export function tagsByLastUse(recipes: Pick<Recipe, 'tags' | 'updatedAt'>[], recent: string[] = []): string[] {
+  const latest = new Map<string, { tag: string; at: number }>()
+  for (const r of recipes) {
+    const at = Date.parse(r.updatedAt) || 0
+    for (const tag of r.tags) {
+      const key = normalize(tag)
+      const seen = latest.get(key)
+      if (!seen || at > seen.at) latest.set(key, { tag, at })
+    }
+  }
+  const rank = new Map(recent.map((tag, i) => [normalize(tag), i]))
+  const order = (key: string) => rank.get(key) ?? Infinity
+  return [...latest].sort(([ka, a], [kb, b]) =>
+    order(ka) - order(kb) || b.at - a.at || a.tag.localeCompare(b.tag)).map(([, v]) => v.tag)
+}

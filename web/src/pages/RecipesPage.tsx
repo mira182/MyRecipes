@@ -1,12 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import {
-  CATEGORIES, EMPTY_FILTER, filterRecipes, MEALS, normalize, rankByPantry, recipeNutrition,
+  CATEGORIES, EMPTY_FILTER, filterRecipes, MEALS, rankByPantry, recipeNutrition, tagsByLastUse,
   type Recipe, type RecipeFilter,
 } from '@myrecipes/shared'
 import { useHousehold, useRecipes, useShownRecipe, useUser } from '../api.ts'
 import { RecipeImage } from '../RecipeImage.tsx'
+import { getRecentTags, rememberTags } from '../settings.ts'
 import { ChipInput, Field, isYouTube, NumberInput, Pending, useFormat } from '../ui.tsx'
 
 // Kept while the app is open, so the search is still there after viewing a recipe.
@@ -28,9 +29,8 @@ export function RecipesPage() {
   const all = originals.map(shown)
   // Translated recipes can still be found by their original words.
   const original = new Map(originals.map((r) => [r.id, r]))
-  const tags = useMemo(
-    () => [...new Map(all.flatMap((r) => r.tags).map((tag) => [normalize(tag), tag])).values()].sort((a, b) => a.localeCompare(b)),
-    [recipes.data])
+  // Tags last searched by come first, then those of the recipes changed most recently.
+  const tags = tagsByLastUse(all, getRecentTags())
   const found = filterRecipes(all, filter, user.id, (r) => {
     const o = original.get(r.id)!
     const words = o === r ? [] : [o.title, ...o.tags, ...o.steps, ...o.ingredients.map((i) => `${i.name} ${i.note}`)]
@@ -96,7 +96,8 @@ export function RecipesPage() {
               </Field>
             )}
           </div>
-          <ChipInput label={t('search.tags')} values={filter.tags} suggestions={tags} onChange={(v) => set({ tags: v })} />
+          <ChipInput label={t('search.tags')} values={filter.tags} suggestions={tags}
+            onChange={(v) => { rememberTags(v.filter((tag) => !filter.tags.includes(tag))); set({ tags: v }) }} />
           <ChipInput label={t('search.include')} values={filter.include} onChange={(include) => set({ include })} />
           <ChipInput label={t('search.exclude')} values={filter.exclude} onChange={(exclude) => set({ exclude })} />
           {filter.exclude.length > 0 && <p className="small muted">{t('search.excludeHint')}</p>}
