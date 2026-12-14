@@ -124,11 +124,26 @@ button[aria-pressed='true'] { background: var(--color-primary); color: var(--col
   border-radius: 99px; padding: 0.1rem 0.7rem; font-size: 0.85rem;
 }
 .chip button { min-height: 2rem; min-width: 1.6rem; padding: 0; background: none; }
-/* One line that scrolls sideways on phones, so many tags don't push the recipes down. */
-.quick-tags { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-.quick-tags > * { flex: none; }
-@media (min-width: 48rem) { .quick-tags { flex-wrap: wrap; } }
-.quick-tags button { border-radius: 99px; min-height: 2.5rem; padding: 0.3rem 0.9rem; font-size: 0.9rem; }
+/* Meal and tag filters: on phones the label sits above one line of pills that scrolls sideways,
+   so many tags don't push the recipes down. The faded right edge shows there is more to scroll. */
+.filter-group { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+.filter-group > strong { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-muted); }
+.pills {
+  flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 0.45rem; padding-right: 2rem;
+  mask-image: linear-gradient(to right, black calc(100% - 2rem), transparent);
+}
+.pills::-webkit-scrollbar { display: none; }
+.pills > * { flex: none; }
+.pills button { border-radius: 99px; min-height: 2.5rem; padding: 0.3rem 0.9rem; font-size: 0.9rem; }
+@media (min-width: 48rem) {
+  .filter-group { flex-direction: row; align-items: center; gap: 0.6rem; }
+  .filter-group > strong { min-width: 7rem; }
+  .pills { flex-wrap: wrap; mask-image: none; padding-right: 0; }
+}
+/* Count and sort stay on one line on phones. */
+.sort { display: flex; align-items: center; gap: 0.4rem; white-space: nowrap; min-width: 0; }
+.row.nowrap > .sort { flex-shrink: 1; }
+.sort select { min-width: 0; min-height: 2.5rem; padding-block: 0.2rem; max-width: 11rem; text-overflow: ellipsis; }
 
 /* Recipes */
 .cards { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }

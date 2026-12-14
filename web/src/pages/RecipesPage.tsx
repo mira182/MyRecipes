@@ -73,8 +73,9 @@ export function RecipesPage() {
           {t('search.filters')}{detailed && ' •'}
         </button>
       </div>
-      <div className="row" role="group" aria-labelledby="suitable-for">
+      <div className="filter-group" role="group" aria-labelledby="suitable-for">
         <strong id="suitable-for">{t('search.suitableFor')}</strong>
+        <div className="row pills">
         <button aria-pressed={filter.meals.length === 0 && !sauces}
           onClick={() => set({ meals: [], ...(sauces ? { category: '' as const } : {}) })}>{t('search.any')}</button>
         {MEALS.map((m) => {
@@ -88,17 +89,20 @@ export function RecipesPage() {
         })}
         {/* A shortcut for the sauces category, the same as choosing it under Filters. */}
         <button aria-pressed={sauces} onClick={() => set({ category: sauces ? '' : 'sauce' })}>{t('categories.sauce')}</button>
+        </div>
       </div>
       {(tagButtons.length > 0 || hasFavourites) && (
         // The same tags as under Filters: a recipe has to have all the chosen ones.
-        <div className="row quick-tags" role="group" aria-labelledby="quick-tags">
+        <div className="filter-group" role="group" aria-labelledby="quick-tags">
           <strong id="quick-tags">{t('search.quickTags')}</strong>
+          <div className="row pills">
           {hasFavourites && (
             <button aria-pressed={filter.favourites} onClick={() => set({ favourites: !filter.favourites })}>{t('search.favourites')}</button>
           )}
           {tagButtons.map((tag) => (
             <button key={tag} aria-pressed={chosen.has(normalize(tag))} onClick={() => toggleTag(tag)}>{tag}</button>
           ))}
+          </div>
         </div>
       )}
       {open && (
@@ -138,9 +142,9 @@ export function RecipesPage() {
         <div className="panel stack"><h2>{t('recipes.emptyTitle')}</h2><p>{t('recipes.emptyText')}</p></div>
       ) : (
         <>
-          <div className="row between">
+          <div className="row nowrap between">
             <p className="muted small" role="status">{t('recipes.count', { count: results.length })}</p>
-            <label className="row small">
+            <label className="small sort">
               {t('search.sort')}
               <select value={sort} onChange={(e) => setSort(e.target.value as RecipeSort)}>
                 {RECIPE_SORTS.map((s) => <option key={s} value={s}>{t(`search.sorts.${s}`)}</option>)}
