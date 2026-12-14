@@ -140,10 +140,32 @@ button[aria-pressed='true'] { background: var(--color-primary); color: var(--col
   .filter-group > strong { min-width: 7rem; }
   .pills { flex-wrap: wrap; mask-image: none; padding-right: 0; }
 }
-/* Count and sort stay on one line on phones. */
-.sort { display: flex; align-items: center; gap: 0.4rem; white-space: nowrap; min-width: 0; }
-.row.nowrap > .sort { flex-shrink: 1; }
-.sort select { min-width: 0; min-height: 2.5rem; padding-block: 0.2rem; max-width: 11rem; text-overflow: ellipsis; }
+/* The Filters and sort icons beside the search. Orange while they hide or reorder recipes; outlined while open. */
+button.icon.on { background: var(--color-primary); color: var(--color-on-primary); }
+button.icon[aria-expanded='true'] { border-color: var(--color-primary); }
+/* The menu the sort icon opens. */
+.sort { position: relative; }
+.sort-menu {
+  position: absolute; z-index: 20; top: calc(100% + 0.4rem); right: 0; width: max-content; min-width: 15rem;
+  display: flex; flex-direction: column; gap: 0.15rem; padding: 0.4rem;
+  background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border);
+  border-radius: var(--radius); box-shadow: 0 8px 24px var(--color-shadow);
+  animation: sort-menu-in 0.12s ease-out; transform-origin: top right;
+}
+@keyframes sort-menu-in { from { opacity: 0; transform: scale(0.96) translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .sort-menu { animation: none; } }
+.sort-menu-title {
+  padding: 0.35rem 0.7rem 0.25rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--color-muted);
+}
+.sort-menu button {
+  justify-content: flex-start; gap: 0.75rem; padding: 0.55rem 0.7rem; background: none;
+  font-weight: 500; text-align: left; color: var(--color-text);
+}
+.sort-menu button svg { flex: none; color: var(--color-muted); }
+.sort-menu button:hover, .sort-menu button:focus-visible { background: var(--color-surface-2); border-color: transparent; }
+.sort-menu button[aria-checked='true'] { font-weight: 700; background: var(--color-surface-2); }
+.sort-menu button[aria-checked='true'] svg { color: var(--color-primary); }
 
 /* Recipes */
 .cards { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
@@ -195,7 +217,8 @@ button[aria-pressed='true'] { background: var(--color-primary); color: var(--col
 .meter > .over { background: var(--color-danger); }
 .portions { width: 4.5rem; flex: none; }
 .portions input { text-align: center; }
-.done { text-decoration: line-through; color: var(--color-muted); }
+/* A ticked shopping item. Not called "done": that is also a kind of notification. */
+.ticked { text-decoration: line-through; color: var(--color-muted); }
 
 dialog {
   width: min(36rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 2rem); overflow: auto; color: inherit;
@@ -254,7 +277,7 @@ dialog.cooking:not([open]) { display: none; }
 .cooking-step { font-size: clamp(1.4rem, 5vw, 2.2rem); line-height: 1.45; white-space: pre-line; }
 .cooking-nav { max-width: 48rem; width: 100%; margin: 0 auto; }
 .favourite { color: var(--color-primary); }
-/* The favourite star beside a recipe's title. */
+/* The favourite star and the "I cooked it" pot beside a recipe's title. Both are orange when pressed. */
 .title-row { display: flex; align-items: flex-start; gap: 0.4rem; }
 .title-row h1 { flex: 1; min-width: 0; }
 button.star, button.star[aria-pressed='true'] {

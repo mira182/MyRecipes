@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import {
@@ -54,7 +54,7 @@ export function RecipesPage() {
   }), sort)
   const results = pantry.length ? rankByPantry(found, pantry) : found.map((recipe) => ({ recipe, have: 0, needed: 0 }))
 
-  // Shows a dot on the Filters button. Text, meals, tags, favourites and the sauces button aren't included, as they're always visible.
+  // Turns the Filters icon orange. Text, meals, tags, favourites and the sauces button aren't included, as they're always visible.
   const sauces = filter.category === 'sauce'
   const { text: _, meals: _meals, tags: _tags, favourites: _favourites, ...details } = { ...filter, category: sauces ? '' : filter.category }
   const { text: __, meals: __meals, tags: __tags, favourites: __favourites, ...emptyDetails } = EMPTY_FILTER
@@ -69,9 +69,12 @@ export function RecipesPage() {
       <div className="row">
         <input className="grow" type="search" aria-label={t('search.text')} placeholder={t('search.text')}
           value={filter.text} onChange={(e) => set({ text: e.target.value })} />
-        <button aria-expanded={open} onClick={() => setOpen(!open)}>
-          {t('search.filters')}{detailed && ' •'}
+        {/* Orange, like the sort icon, while a filter hidden under it is in use. */}
+        <button className={`icon${detailed ? ' on' : ''}`} aria-expanded={open} onClick={() => setOpen(!open)}
+          aria-label={`${t('search.filters')}${detailed ? ' •' : ''}`} title={t('search.filters')}>
+          <Icon path="M22 3H2l8 9.46V19l4 2v-8.54L22 3z" />
         </button>
+        <SortMenu value={sort} onChange={setSort} />
       </div>
       <div className="filter-group" role="group" aria-labelledby="suitable-for">
         <strong id="suitable-for">{t('search.suitableFor')}</strong>
@@ -142,15 +145,7 @@ export function RecipesPage() {
         <div className="panel stack"><h2>{t('recipes.emptyTitle')}</h2><p>{t('recipes.emptyText')}</p></div>
       ) : (
         <>
-          <div className="row nowrap between">
-            <p className="muted small" role="status">{t('recipes.count', { count: results.length })}</p>
-            <label className="small sort">
-              {t('search.sort')}
-              <select value={sort} onChange={(e) => setSort(e.target.value as RecipeSort)}>
-                {RECIPE_SORTS.map((s) => <option key={s} value={s}>{t(`search.sorts.${s}`)}</option>)}
-              </select>
-            </label>
-          </div>
+          <p className="muted small" role="status">{t('recipes.count', { count: results.length })}</p>
           {/* The search and filters are kept while the app is open, so say when they hide recipes. */}
           {results.length < all.length && (
             <div className="notice row between">
@@ -205,5 +200,76 @@ function RecipeCard({ recipe, mine, match }: { recipe: Recipe; mine: boolean; ma
           : <><span className="kcal">{format.kcal(n.kcal / recipe.servings)}</span> {t('nutrition.perPortion')}</>}
       </span>
     </Link>
+  )
+}
+
+/** An icon for each way of sorting, drawn in the sort menu. */
+const SORT_ICONS: Record<RecipeSort, string> = {
+  name: 'M3 16l4 4 4-4M7 20V4M15 4h5l-5 6h5M15 20v-3.5a2.5 2.5 0 0 1 5 0V20M20 18h-5',
+  notCookedLately: 'M5 22h14M5 2h14M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2',
+  recentlyCooked: 'M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z',
+  newest: 'M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z',
+}
+
+function Icon({ path, size = 22 }: { path: string; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>
+  )
+}
+
+/** The sort icon beside Filters. It opens a small menu; the icon turns orange when recipes aren't sorted by name. */
+function SortMenu({ value, onChange }: { value: RecipeSort; onChange: (sort: RecipeSort) => void }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    root.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus()
+    const outside = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [open])
+
+  function close() {
+    setOpen(false)
+    button.current?.focus()
+  }
+  function keys(e: KeyboardEvent) {
+    const items = [...root.current!.querySelectorAll<HTMLElement>('[role="menuitemradio"]')]
+    const at = items.indexOf(document.activeElement as HTMLElement)
+    const move = { ArrowDown: 1, ArrowUp: -1 }[e.key]
+    if (e.key === 'Escape') close()
+    else if (e.key === 'Tab') setOpen(false)
+    else if (move) items[(at + move + items.length) % items.length]?.focus()
+    else if (e.key === 'Home') items[0]?.focus()
+    else if (e.key === 'End') items[items.length - 1]?.focus()
+    else return
+    if (e.key !== 'Tab') e.preventDefault()
+  }
+
+  return (
+    <div className="sort" ref={root} onKeyDown={open ? keys : undefined}>
+      <button ref={button} className={`icon${value === 'name' ? '' : ' on'}`}
+        aria-label={`${t('search.sort')}: ${t(`search.sorts.${value}`)}`} title={`${t('search.sort')}: ${t(`search.sorts.${value}`)}`}
+        aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon path="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4" />
+      </button>
+      {open && (
+        <div className="sort-menu" role="menu" aria-label={t('search.sort')}>
+          <p className="sort-menu-title" aria-hidden="true">{t('search.sort')}</p>
+          {RECIPE_SORTS.map((s) => (
+            <button key={s} role="menuitemradio" aria-checked={s === value} tabIndex={-1}
+              onClick={() => { onChange(s); close() }}>
+              <Icon path={SORT_ICONS[s]} size={20} />
+              <span className="grow">{t(`search.sorts.${s}`)}</span>
+              {s === value && <Icon path="M20 6 9 17l-5-5" size={18} />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }

@@ -482,6 +482,18 @@ describe('API', () => {
     expect(await mine(anna)).toMatchObject({ favourite: false, lastCooked: null })
     expect((await anna.call('DELETE', `/api/cooked/${cooked.id}`)).status).toBe(404)
     expect((await ben.call('DELETE', `/api/cooked/${cooked.id}`)).status).toBe(200)
+    // Unmarking today's "cooked" leaves earlier days and other people alone.
+    await ben.call('POST', `/api/recipes/${recipeId}/cooked`)
+    await anna.call('POST', `/api/recipes/${recipeId}/cooked`)
+    const since = (when: Date) => `/api/recipes/${recipeId}/cooked?since=${encodeURIComponent(when.toISOString())}`
+    expect((await ben.call('DELETE', `/api/recipes/${recipeId}/cooked?since=yesterday`)).status).toBe(400)
+    expect((await eve.call('DELETE', since(new Date(0)))).status).toBe(404)
+    expect((await ben.call('DELETE', since(new Date(Date.now() + 60_000)))).status).toBe(200)
+    expect(await mine(ben)).toMatchObject({ lastCooked: expect.any(String) })
+    expect((await ben.call('DELETE', since(new Date(Date.now() - 60_000)))).status).toBe(200)
+    expect(await mine(ben)).toMatchObject({ lastCooked: null })
+    expect(await mine(anna)).toMatchObject({ lastCooked: expect.any(String) })
+    await anna.call('DELETE', since(new Date(0)))
     await ben.call('PUT', `/api/recipes/${recipeId}/favourite`, { favourite: false })
     expect(await mine(ben)).toMatchObject({ favourite: false, lastCooked: null })
   })

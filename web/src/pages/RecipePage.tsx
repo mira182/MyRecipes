@@ -59,6 +59,13 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
     const cooked = await action.run(() => api<{ id: string }>('POST', `/recipes/${recipe.id}/cooked`), 'recipes')
     if (cooked) notifyUndo(t('recipe.cookedNow'), () => api('DELETE', `/cooked/${cooked.id}`), 'recipes')
   }
+  // The pot beside the title is filled when the recipe was cooked today, on this device's calendar.
+  // Pressing it again unmarks today, in case it was pressed by mistake.
+  const today = new Date(new Date().setHours(0, 0, 0, 0))
+  const cookedToday = !!recipe.lastCooked && new Date(recipe.lastCooked) >= today
+  const toggleCooked = () => cookedToday
+    ? action.run(() => api('DELETE', `/recipes/${recipe.id}/cooked?since=${encodeURIComponent(today.toISOString())}`), 'recipes')
+    : markCooked()
 
   return (
     <article className="stack">
@@ -70,6 +77,15 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
           {/* A star, filled when it's a favourite, like on the recipe cards. */}
           <button className="star" aria-pressed={recipe.favourite} aria-label={t('recipe.favourite')} disabled={action.busy}
             onClick={toggleFavourite}>{recipe.favourite ? '★' : '☆'}</button>
+          <button className="star" aria-pressed={cookedToday} aria-label={t('recipe.markCooked')} disabled={action.busy}
+            title={recipe.lastCooked ? t('recipe.lastCooked', { when: format.ago(recipe.lastCooked) }) : t('recipe.markCooked')}
+            onClick={() => void toggleCooked()}>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 3.5v3M12 2.5v4M15 3.5v3M3 10h18M1.5 13H4M20 13h2.5" />
+              <path d="M4 10v8a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-8" fill={cookedToday ? 'currentColor' : 'none'} />
+            </svg>
+          </button>
         </div>
         <p className="muted">
           {[
@@ -104,7 +120,6 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
       <div className="row">
         <button className="primary" disabled={action.busy} onClick={addToShopping}>{t('recipe.toShopping')}</button>
         <button onClick={() => setPlanning(true)}>{t('recipe.toPlan')}</button>
-        <button disabled={action.busy} onClick={markCooked}>{t('recipe.markCooked')}</button>
         {recipe.ownerId === user.id && (
           <>
             <Link className="button" to={`/recipes/${recipe.id}/edit`}>{t('common.edit')}</Link>

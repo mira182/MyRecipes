@@ -175,6 +175,17 @@ export function recipeRoutes(app: FastifyInstance) {
     const { rows } = await pool.query('insert into recipe_cooked (user_id, recipe_id) values ($1, $2) returning id', [req.user.id, id])
     return { id: rows[0].id as string }
   })
+  /**
+   * Unmarks a recipe as cooked since a moment, such as the start of today on the person's device,
+   * which the app sends because only it knows when their day began.
+   */
+  app.delete('/api/recipes/:id/cooked', async (req) => {
+    const id = idFrom(req.params)
+    const { since } = parse(z.object({ since: z.iso.datetime({ offset: true }) }), req.query)
+    await assertVisible(pool, req.user.id, id)
+    await pool.query('delete from recipe_cooked where user_id = $1 and recipe_id = $2 and cooked_at >= $3', [req.user.id, id, since])
+    return { ok: true }
+  })
   /** Undoes one "cooked", by the id that marking it returned. */
   app.delete('/api/cooked/:id', async (req) => {
     mustAffect(await pool.query('delete from recipe_cooked where user_id = $1 and id = $2', [req.user.id, idFrom(req.params)]))

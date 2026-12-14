@@ -66,7 +66,7 @@ export function ShoppingPage() {
             <li className="row" key={item.id}>
               <label className="check grow">
                 <input type="checkbox" checked={item.checked} disabled={action.busy} onChange={() => toggle(item)} />
-                <span className={item.checked ? 'done' : ''}>
+                <span className={item.checked ? 'ticked' : ''}>
                   {item.name} <strong className="num">{format.amount(item.amount, item.unit)}</strong>
                 </span>
               </label>
