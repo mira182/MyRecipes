@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import {
-  CATEGORIES, EMPTY_FILTER, filterRecipes, MEALS, rankByPantry, recipeNutrition, tagsByLastUse,
+  CATEGORIES, EMPTY_FILTER, filterRecipes, MEALS, normalize, rankByPantry, recipeNutrition, tagsByLastUse,
   type Recipe, type RecipeFilter,
 } from '@myrecipes/shared'
 import { useHousehold, useRecipes, useShownRecipe, useUser } from '../api.ts'
@@ -10,11 +10,14 @@ import { RecipeImage } from '../RecipeImage.tsx'
 import { getRecentTags, rememberTags } from '../settings.ts'
 import { ChipInput, Field, isYouTube, NumberInput, Pending, useFormat } from '../ui.tsx'
 
+/** Most tags shown as quick buttons under the search. The rest can be chosen under Filters. */
+const QUICK_TAGS = 12
+
 // Kept while the app is open, so the search is still there after viewing a recipe.
 const remembered: { filter: RecipeFilter; pantry: string[]; open: boolean } = { filter: EMPTY_FILTER, pantry: [], open: false }
 
 export function RecipesPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const user = useUser()
   const recipes = useRecipes()
   const shown = useShownRecipe()
@@ -31,6 +34,15 @@ export function RecipesPage() {
   const original = new Map(originals.map((r) => [r.id, r]))
   // Tags last searched by come first, then those of the recipes changed most recently.
   const tags = tagsByLastUse(all, getRecentTags())
+  // The quick tag buttons keep their order while the page is open, so they don't move when tapped.
+  const quickTags = useMemo(() => tags.slice(0, QUICK_TAGS), [recipes.data, i18n.language])
+  const chosen = new Set(filter.tags.map(normalize))
+  const tagButtons = [...quickTags, ...filter.tags.filter((tag) => !quickTags.some((q) => normalize(q) === normalize(tag)))]
+  const toggleTag = (tag: string) => {
+    if (chosen.has(normalize(tag))) return set({ tags: filter.tags.filter((x) => normalize(x) !== normalize(tag)) })
+    rememberTags([tag])
+    set({ tags: [...filter.tags, tag] })
+  }
   const found = filterRecipes(all, filter, user.id, (r) => {
     const o = original.get(r.id)!
     const words = o === r ? [] : [o.title, ...o.tags, ...o.steps, ...o.ingredients.map((i) => `${i.name} ${i.note}`)]
@@ -38,10 +50,10 @@ export function RecipesPage() {
   })
   const results = pantry.length ? rankByPantry(found, pantry) : found.map((recipe) => ({ recipe, have: 0, needed: 0 }))
 
-  // Shows a dot on the Filters button. Text, meals and the sauces button aren't included, as they're always visible.
+  // Shows a dot on the Filters button. Text, meals, tags and the sauces button aren't included, as they're always visible.
   const sauces = filter.category === 'sauce'
-  const { text: _, meals: _meals, ...details } = { ...filter, category: sauces ? '' : filter.category }
-  const { text: __, meals: __meals, ...emptyDetails } = EMPTY_FILTER
+  const { text: _, meals: _meals, tags: _tags, ...details } = { ...filter, category: sauces ? '' : filter.category }
+  const { text: __, meals: __meals, tags: __tags, ...emptyDetails } = EMPTY_FILTER
   const detailed = pantry.length > 0 || JSON.stringify(details) !== JSON.stringify(emptyDetails)
 
   return (
@@ -73,6 +85,15 @@ export function RecipesPage() {
         {/* A shortcut for the sauces category, the same as choosing it under Filters. */}
         <button aria-pressed={sauces} onClick={() => set({ category: sauces ? '' : 'sauce' })}>{t('categories.sauce')}</button>
       </div>
+      {tagButtons.length > 0 && (
+        // The same tags as under Filters: a recipe has to have all the chosen ones.
+        <div className="row quick-tags" role="group" aria-labelledby="quick-tags">
+          <strong id="quick-tags">{t('search.quickTags')}</strong>
+          {tagButtons.map((tag) => (
+            <button key={tag} aria-pressed={chosen.has(normalize(tag))} onClick={() => toggleTag(tag)}>{tag}</button>
+          ))}
+        </div>
+      )}
       {open && (
         <div className="panel stack">
           <div className="fields">

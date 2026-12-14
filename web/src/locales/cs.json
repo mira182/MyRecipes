@@ -33,7 +33,7 @@
     "text": "Hledat v názvech, ingrediencích, štítcích a postupu", "suitableFor": "Vhodné pro", "filters": "Filtry", "any": "Vše", "maxKcal": "Max. kcal na porci",
     "maxMinutes": "Max. počet minut", "owner": "Čí recepty",
     "owners": { "all": "Všechny", "mine": "Moje", "household": "Sdílené s domácností" },
-    "tags": "Má všechny tyto štítky", "include": "Obsahuje tyto ingredience", "exclude": "Neobsahuje",
+    "tags": "Má všechny tyto štítky", "quickTags": "Štítky", "include": "Obsahuje tyto ingredience", "exclude": "Neobsahuje",
     "excludeHint": "Porovnávají se jen názvy ingrediencí. Pokud máte alergii, vždy zkontrolujte celý recept.",
     "pantry": "Mám doma",
     "pantryHint": "Nejdříve se zobrazí recepty, pro které máte nejvíce ingrediencí. Ingredience, které se nepočítají do kalorií, například voda nebo sůl, se neberou v úvahu.",

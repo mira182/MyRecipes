@@ -123,6 +123,11 @@ button[aria-pressed='true'] { background: var(--color-primary); color: var(--col
   border-radius: 99px; padding: 0.1rem 0.7rem; font-size: 0.85rem;
 }
 .chip button { min-height: 2rem; min-width: 1.6rem; padding: 0; background: none; }
+/* One line that scrolls sideways on phones, so many tags don't push the recipes down. */
+.quick-tags { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.quick-tags > * { flex: none; }
+@media (min-width: 48rem) { .quick-tags { flex-wrap: wrap; } }
+.quick-tags button { border-radius: 99px; min-height: 2.5rem; padding: 0.3rem 0.9rem; font-size: 0.9rem; }
 
 /* Recipes */
 .cards { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
