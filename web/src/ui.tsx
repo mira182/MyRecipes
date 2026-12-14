@@ -214,9 +214,13 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
 }
 
 /** A button that asks for confirmation in the app's own language. */
-export function ConfirmButton({ label, question, action, className = 'danger', disabled, skip }: {
+export function ConfirmButton({ label, question, action, className = 'danger', disabled, skip, icon, iconLabel = label }: {
   label: string
   question: string
+  /** Shown on the button instead of the label, which still names it and titles the question. */
+  icon?: ReactNode
+  /** Names an icon button when the label alone isn't enough, such as "Delete Milk" in a list. */
+  iconLabel?: string
   action: () => void
   className?: string
   disabled?: boolean
@@ -227,7 +231,9 @@ export function ConfirmButton({ label, question, action, className = 'danger', d
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button type="button" className={className} disabled={disabled} onClick={() => (skip ? action() : setOpen(true))}>{label}</button>
+      <button type="button" className={icon ? `${className} icon` : className} disabled={disabled}
+        aria-label={icon ? iconLabel : undefined} title={icon ? iconLabel : undefined}
+        onClick={() => (skip ? action() : setOpen(true))}>{icon ?? label}</button>
       {open && (
         <Dialog title={label} onClose={() => setOpen(false)}>
           <p>{question}</p>
@@ -253,4 +259,20 @@ export function isYouTube(url: string): boolean {
 /** Text with its metric amounts adjusted for the chosen portions. Changed amounts are bold. */
 export function Scaled({ text, factor }: { text: string; factor: number }) {
   return <>{scaleText(text, factor).map((p, i) => (p.scaled ? <strong key={i}>{p.text}</strong> : p.text))}</>
+}
+
+/** Drawings for icon buttons used on several pages, in a 24×24 box. */
+export const ICON_PATHS = {
+  edit: 'M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z',
+  delete: 'M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6',
+}
+
+/** A line icon for an icon button. `filled` fills the last path, to show something is on. */
+export function Icon({ paths, size = 24, filled = false }: { paths: string[]; size?: number; filled?: boolean }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {paths.map((d, i) => <path key={d} d={d} fill={filled && i === paths.length - 1 ? 'currentColor' : 'none'} />)}
+    </svg>
+  )
 }

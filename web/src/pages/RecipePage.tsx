@@ -7,7 +7,7 @@ import { notify } from '../notifications.tsx'
 import { CookingMode } from '../CookingMode.tsx'
 import { PlanDialog } from '../PlanDialog.tsx'
 import { RecipeImage } from '../RecipeImage.tsx'
-import { ConfirmButton, ErrorText, isYouTube, NumberInput, Pending, Scaled, useFormat } from '../ui.tsx'
+import { ConfirmButton, ErrorText, Icon, ICON_PATHS, isYouTube, NumberInput, Pending, Scaled, useFormat } from '../ui.tsx'
 
 export function RecipePage() {
   const { id } = useParams()
@@ -72,20 +72,39 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
       <Link to="/recipes">← {t('recipe.back')}</Link>
       <RecipeImage recipe={recipe} size="full" />
       <div className="stack-s">
+        {/* On phones the icons get their own line under the title; on larger screens they sit beside it. */}
         <div className="title-row">
           <h1>{recipe.title}</h1>
+          <div className="title-actions">
           {/* A star, filled when it's a favourite, like on the recipe cards. */}
           <button className="star" aria-pressed={recipe.favourite} aria-label={t('recipe.favourite')} disabled={action.busy}
-            onClick={toggleFavourite}>{recipe.favourite ? '★' : '☆'}</button>
+            onClick={toggleFavourite}>
+            <Icon size={26} paths={[ICONS.star]} filled={recipe.favourite} />
+          </button>
           <button className="star" aria-pressed={cookedToday} aria-label={t('recipe.markCooked')} disabled={action.busy}
             title={recipe.lastCooked ? t('recipe.lastCooked', { when: format.ago(recipe.lastCooked) }) : t('recipe.markCooked')}
             onClick={() => void toggleCooked()}>
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M9 3.5v3M12 2.5v4M15 3.5v3M3 10h18M1.5 13H4M20 13h2.5" />
-              <path d="M4 10v8a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-8" fill={cookedToday ? 'currentColor' : 'none'} />
-            </svg>
+            <Icon size={26} paths={[ICONS.steam, ICONS.pot]} filled={cookedToday} />
           </button>
+          {/* Adds the ingredients for the portions chosen below; a notification confirms it. */}
+          <button className="star" aria-label={t('recipe.toShopping')} title={t('recipe.toShopping')} disabled={action.busy}
+            onClick={() => void addToShopping()}>
+            <Icon size={26} paths={[ICONS.cart]} />
+          </button>
+          <button className="star" aria-label={t('recipe.toPlan')} title={t('recipe.toPlan')} onClick={() => setPlanning(true)}>
+            <Icon size={26} paths={[ICONS.plan]} />
+          </button>
+          {recipe.ownerId === user.id && (
+            // Set a little apart from the others, so Delete isn't pressed by mistake. It still asks first.
+            <span className="title-actions-own">
+              <Link className="button star" to={`/recipes/${recipe.id}/edit`} aria-label={t('common.edit')} title={t('common.edit')}>
+                <Icon size={26} paths={[ICONS.edit]} />
+              </Link>
+              <ConfirmButton className="star danger" label={t('common.delete')} question={t('recipe.deleteQuestion')} action={remove}
+                disabled={action.busy} icon={<Icon size={26} paths={[ICONS.delete]} />} />
+            </span>
+          )}
+          </div>
         </div>
         <p className="muted">
           {[
@@ -117,16 +136,6 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
         <NutritionSummary nutrition={recipeNutrition(recipe.ingredients)} servings={recipe.servings} shown={servings} />
       </section>
 
-      <div className="row">
-        <button className="primary" disabled={action.busy} onClick={addToShopping}>{t('recipe.toShopping')}</button>
-        <button onClick={() => setPlanning(true)}>{t('recipe.toPlan')}</button>
-        {recipe.ownerId === user.id && (
-          <>
-            <Link className="button" to={`/recipes/${recipe.id}/edit`}>{t('common.edit')}</Link>
-            <ConfirmButton label={t('common.delete')} question={t('recipe.deleteQuestion')} action={remove} disabled={action.busy} />
-          </>
-        )}
-      </div>
       <ErrorText code={action.error} />
       <div className="columns">
         <section className="panel stack-s">
@@ -196,4 +205,14 @@ export function NutritionSummary({ nutrition: n, servings, shown }: { nutrition:
       )}
     </div>
   )
+}
+
+/** The icons beside a recipe's title. Each is drawn to fill about the same part of the 24×24 box. */
+const ICONS = {
+  star: 'M12 2.5l2.9 5.9 6.6 1-4.75 4.6 1.1 6.5L12 17.4l-5.85 3.1 1.1-6.5L2.5 9.4l6.6-1z',
+  steam: 'M9 2.5v3M12 2v3.5M15 2.5v3',
+  pot: 'M3 9.5h18M1.5 12.5H4M20 12.5h2.5M4 9.5v8a3.5 3.5 0 0 0 3.5 3.5h9a3.5 3.5 0 0 0 3.5-3.5v-8',
+  cart: 'M2 2.5h2l2.7 12.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L22 7.5H5.2M8 21a1 1 0 1 0 0-.01M19 21a1 1 0 1 0 0-.01',
+  plan: 'M8 2v4M16 2v4M21 13V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8M3 10h18M16 19h6M19 16v6',
+  ...ICON_PATHS,
 }

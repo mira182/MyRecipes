@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { parseIngredient, type ShoppingItem } from '@myrecipes/shared'
 import { api, notifyUndo, useAction, useHousehold, useShopping } from '../api.ts'
-import { ErrorText, Pending, useFormat } from '../ui.tsx'
+import { ErrorText, Icon, ICON_PATHS, Pending, useFormat } from '../ui.tsx'
 
 /** A removed item as the server returns it, so it can be put back. */
 type Removed = Pick<ShoppingItem, 'name' | 'amount' | 'unit' | 'checked'> & { createdAt: string }
@@ -58,8 +58,11 @@ export function ShoppingPage() {
             </label>
             {/* At the top, next to "tick all", so a long list doesn't have to be scrolled to the end. */}
             {someChecked && (
-              <button className="danger" disabled={action.busy}
-                onClick={() => remove('/shopping/checked', (count) => t('shopping.removedChecked', { count }))}>{t('shopping.clear')}</button>
+              <button className="danger icon" aria-label={t('shopping.clear')} title={t('shopping.clear')} disabled={action.busy}
+                onClick={() => remove('/shopping/checked', (count) => t('shopping.removedChecked', { count }))}>
+                {/* A bin, like Delete on a recipe. Removing can be undone from the notification. */}
+                <Icon paths={[ICON_PATHS.delete]} />
+              </button>
             )}
           </li>
           {list.data.map((item) => (

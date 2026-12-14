@@ -277,11 +277,22 @@ dialog.cooking:not([open]) { display: none; }
 .cooking-step { font-size: clamp(1.4rem, 5vw, 2.2rem); line-height: 1.45; white-space: pre-line; }
 .cooking-nav { max-width: 48rem; width: 100%; margin: 0 auto; }
 .favourite { color: var(--color-primary); }
-/* The favourite star and the "I cooked it" pot beside a recipe's title. Both are orange when pressed. */
-.title-row { display: flex; align-items: flex-start; gap: 0.4rem; }
-.title-row h1 { flex: 1; min-width: 0; }
-button.star, button.star[aria-pressed='true'] {
+/* The icons for a recipe: favourite, cooked, shopping list, plan, then edit and delete.
+   Under the title on phones, beside it on larger screens. Favourite and cooked are orange when on. */
+.title-row { display: flex; flex-direction: column; gap: 0.4rem; }
+.title-actions { display: flex; align-items: center; gap: 0.25rem; margin-left: -0.5rem; }
+.title-actions-own { display: flex; gap: 0.25rem; margin-left: auto; }
+@media (min-width: 48rem) {
+  .title-row { flex-direction: row; align-items: flex-start; }
+  .title-row h1 { flex: 1; min-width: 0; }
+  .title-actions { margin-left: 0; }
+  .title-actions-own { margin-left: 0.75rem; }
+}
+.star, .star[aria-pressed='true'] {
   flex: none; min-width: 2.75rem; min-height: 2.75rem; padding: 0; background: none; border: 0;
   font-size: 1.9rem; line-height: 1; color: var(--color-muted); font-weight: 400;
 }
-button.star[aria-pressed='true'] { color: var(--color-primary); }
+.star[aria-pressed='true'] { color: var(--color-primary); }
+.star.danger { color: var(--color-danger); }
+/* Edit and delete on each saved food, close together. */
+.food-actions { gap: 0.1rem; }

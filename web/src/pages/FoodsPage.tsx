@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { FOOD_CATEGORIES, FOOD_CATEGORY_ICONS, nameMatches, normalize, type Food, type FoodCategory } from '@myrecipes/shared'
 import { api, useAction, useFoods } from '../api.ts'
 import { categoryOf, FoodDialog, FoodPicker } from '../FoodDialog.tsx'
-import { ConfirmButton, ErrorText, Pending, useFormat } from '../ui.tsx'
+import { ConfirmButton, ErrorText, Icon, ICON_PATHS, Pending, useFormat } from '../ui.tsx'
 
 export function FoodsPage() {
   const { t } = useTranslation()
@@ -62,9 +62,12 @@ export function FoodsPage() {
                   </span>
                 </span>
               </div>
-              <div className="row">
-                <button onClick={() => setEditing(food)}>{t('common.edit')}</button>
-                <ConfirmButton label={t('common.delete')} question={t('foods.deleteQuestion', { name: food.name })}
+              <div className="row nowrap food-actions">
+                <button className="star" aria-label={`${t('common.edit')}: ${food.name}`} title={t('common.edit')} onClick={() => setEditing(food)}>
+                  <Icon paths={[ICON_PATHS.edit]} />
+                </button>
+                <ConfirmButton className="star danger" label={t('common.delete')} iconLabel={`${t('common.delete')}: ${food.name}`}
+                  icon={<Icon paths={[ICON_PATHS.delete]} />} question={t('foods.deleteQuestion', { name: food.name })}
                   disabled={action.busy} action={() => void action.run(() => api('DELETE', `/foods/${food.id}`), 'foods')} />
               </div>
             </li>
