@@ -4,6 +4,7 @@ import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-route
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import type { LanguageCode, User } from '@myrecipes/shared'
 import { api, queryClient, useMe } from './api.ts'
+import { Notifications } from './notifications.tsx'
 import { FoodsPage } from './pages/FoodsPage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
 import { PlanPage } from './pages/PlanPage.tsx'
@@ -94,6 +95,7 @@ export function App() {
           </main>
         </>
       )}
+      <Notifications />
     </>
   )
 }

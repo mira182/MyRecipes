@@ -105,6 +105,19 @@ button[aria-pressed='true'] { background: var(--color-primary); color: var(--col
 .error { color: var(--color-danger); font-weight: 600; }
 .notice { background: var(--color-warning-bg); color: var(--color-warning-text); border-radius: 8px; padding: 0.6rem 0.8rem; }
 .banner { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; justify-content: center; border-radius: 0; }
+/* The one place for notifications: above the bottom navigation on phones, bottom right on larger screens. */
+.notifications {
+  position: fixed; z-index: 15; left: 0.75rem; right: 0.75rem; bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 0.5rem; align-items: center; pointer-events: none;
+}
+@media (min-width: 48rem) { .notifications { left: auto; right: 1rem; bottom: 1rem; align-items: flex-end; } }
+.notification {
+  pointer-events: auto; display: flex; align-items: center; gap: 0.4rem; width: min(100%, 26rem);
+  padding: 0.3rem 0.3rem 0.3rem 0.9rem; border-radius: 8px; border-left: 4px solid var(--color-primary);
+  background: var(--color-surface); color: var(--color-text); box-shadow: 0 4px 20px var(--color-shadow);
+}
+.notification.notice { background: var(--color-warning-bg); color: var(--color-warning-text); border-color: var(--color-warning); }
+.notification.notice button.quiet { color: inherit; }
 .chip {
   display: inline-flex; align-items: center; gap: 0.3rem; background: var(--color-surface-2);
   border-radius: 99px; padding: 0.1rem 0.7rem; font-size: 0.85rem;

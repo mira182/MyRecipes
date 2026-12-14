@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { addDays, MEALS, type Meal } from '@myrecipes/shared'
 import { api, useAction, useRecipes, useShownRecipe } from './api.ts'
+import { notify } from './notifications.tsx'
 import { Dialog, ErrorText, Field, NumberInput, useFormat } from './ui.tsx'
 
 /** Today's date on this device, as YYYY-MM-DD. */
@@ -29,7 +30,10 @@ export function PlanDialog(props: { recipeId?: string; date?: string; meal?: Mea
   async function save() {
     if (!recipeId) return action.setError('recipeRequired')
     if (!servings) return action.setError('servingsRequired')
-    if (await action.run(() => api('POST', '/plan', { date, meal, recipeId, servings }), 'plan')) props.onClose()
+    if (!(await action.run(() => api('POST', '/plan', { date, meal, recipeId, servings }), 'plan'))) return
+    // From a recipe the plan isn't on screen, so say it worked.
+    if (props.recipeId) notify(t('recipe.addedToPlan'))
+    props.onClose()
   }
 
   return (

@@ -5,6 +5,7 @@ import {
   addDays, MEALS, recipeNutrition, toShoppingItems, type Meal, type PlanEntry, type Recipe,
 } from '@myrecipes/shared'
 import { api, useAction, usePlan, useRecipes, useShownRecipe, useUser } from '../api.ts'
+import { dismissAll, notify } from '../notifications.tsx'
 import { PlanDialog, today } from '../PlanDialog.tsx'
 import { ConfirmButton, ErrorText, Field, FitText, NumberInput, Pending, Toggles, useFormat } from '../ui.tsx'
 
@@ -21,7 +22,6 @@ export function PlanPage() {
   const [target, setTarget] = useState<number | null>(user.calorieGoal)
   const [meals, setMeals] = useState<Meal[]>([...MEALS])
   const [adding, setAdding] = useState<{ date: string; meal: Meal } | null>(null)
-  const [message, setMessage] = useState('')
   const days = Array.from({ length: 7 }, (_, i) => addDays(from, i))
   const plan = usePlan(from, addDays(from, 6))
   const recipes = useRecipes()
@@ -32,25 +32,23 @@ export function PlanPage() {
     return recipe ? [{ entry, recipe }] : []
   })
 
-  const move = (date: string) => { setFrom(date); setMessage(''); action.setError('') }
+  const move = (date: string) => { setFrom(date); dismissAll(); action.setError('') }
 
   async function generate() {
-    setMessage('')
     if (!target || target < 500 || target > 10000) return action.setError('goalRange')
     if (!meals.length) return action.setError('mealsRequired')
     const result = await action.run(() => api<{ emptyMeals: Meal[] }>('POST', '/plan/generate',
       { from, days: 7, target: Math.round(target), meals }), 'plan')
     if (result?.emptyMeals.length) {
-      setMessage(t('plan.emptyMeals', { meals: result.emptyMeals.map((m) => t(`meals.${m}`)).join(', ') }))
+      notify(t('plan.emptyMeals', { meals: result.emptyMeals.map((m) => t(`meals.${m}`)).join(', ') }), 'notice')
     }
   }
   async function shop() {
-    setMessage('')
     const items = entries.flatMap(({ entry, recipe }) => toShoppingItems(recipe, entry.servings))
     for (let i = 0; i < items.length; i += 500) {
       if (!(await action.run(() => api('POST', '/shopping', { items: items.slice(i, i + 500) }), 'shopping'))) return
     }
-    setMessage(t('plan.addedToShopping'))
+    notify(t('plan.addedToShopping'))
   }
 
   return (
@@ -73,7 +71,6 @@ export function PlanPage() {
           {entries.length > 0 && <button disabled={action.busy} onClick={shop}>{t('plan.toShopping')}</button>}
         </div>
         <ErrorText code={action.error} />
-        {message && <p className="notice" role="status">{message}</p>}
       </section>
       {!plan.data ? <Pending query={plan} /> : !recipes.data ? <Pending query={recipes} /> : days.map((date) => (
         <Day key={date} date={date} target={target || user.calorieGoal}

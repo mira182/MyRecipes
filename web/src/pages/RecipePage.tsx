@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import { bySection, recipeNutrition, scaleAmount, scaleText, toShoppingItems, translateRecipe, type Nutrition, type Recipe } from '@myrecipes/shared'
 import { api, useAction, useRecipes, useShownRecipe, useUser } from '../api.ts'
+import { notify } from '../notifications.tsx'
 import { PlanDialog } from '../PlanDialog.tsx'
 import { RecipeImage } from '../RecipeImage.tsx'
 import { ConfirmButton, ErrorText, isYouTube, NumberInput, Pending, useFormat } from '../ui.tsx'
@@ -31,7 +32,6 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
   const action = useAction()
   const [input, setInput] = useState<number | null>(recipe.servings)
   const [planning, setPlanning] = useState(false)
-  const [added, setAdded] = useState('')
 
   const servings = input && input > 0 && input <= 1000 ? input : recipe.servings
   const factor = servings / recipe.servings
@@ -41,10 +41,9 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
   const step = (by: number) => setInput(Math.min(1000, Math.max(1, servings + by)))
 
   async function addToShopping() {
-    setAdded('')
     const items = toShoppingItems(recipe, servings)
     const ok = !items.length || (await action.run(() => api('POST', '/shopping', { items }), 'shopping'))
-    if (ok) setAdded(t('recipe.addedToShopping'))
+    if (ok) notify(t('recipe.addedToShopping'))
   }
   async function remove() {
     if (await action.run(() => api('DELETE', `/recipes/${recipe.id}`), 'recipes', 'plan')) navigate('/recipes')
@@ -96,7 +95,6 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
         )}
       </div>
       <ErrorText code={action.error} />
-      {added && <p role="status">{added}</p>}
       <div className="columns">
         <section className="panel stack-s">
           <div className="row between">

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { MIN_PASSWORD_LENGTH, normalize, type Household } from '@myrecipes/shared'
 import { api, clearOfflineData, queryClient, saveCalorieFree, useAction, useHousehold, useUser } from '../api.ts'
+import { notify } from '../notifications.tsx'
 import { getTheme, LANGUAGES, setLanguage, setTheme, THEMES, type Language, type Theme } from '../settings.ts'
 import { ConfirmButton, ErrorText, Field, NumberInput, Pending } from '../ui.tsx'
 
@@ -69,14 +70,12 @@ function Profile() {
   const action = useAction()
   const [name, setName] = useState(user.name)
   const [goal, setGoal] = useState<number | null>(user.calorieGoal)
-  const [saved, setSaved] = useState(false)
   async function submit(e: FormEvent) {
     e.preventDefault()
-    setSaved(false)
     if (!name.trim()) return action.setError('nameRequired')
     if (!goal || goal < 500 || goal > 10000) return action.setError('goalRange')
     const ok = await action.run(() => api('PUT', '/me', { name, calorieGoal: Math.round(goal) }), 'me', 'household', 'recipes')
-    setSaved(Boolean(ok))
+    if (ok) notify(t('common.saved'))
   }
   return (
     <form className="panel stack" onSubmit={submit} noValidate>
@@ -86,7 +85,6 @@ function Profile() {
         <Field label={t('settings.goal')}><NumberInput value={goal} onChange={setGoal} /></Field>
       </div>
       <ErrorText code={action.error} />
-      {saved && <p role="status">{t('common.saved')}</p>}
       <div><button className="primary" disabled={action.busy}>{t('common.save')}</button></div>
     </form>
   )
@@ -96,14 +94,12 @@ function Password() {
   const { t } = useTranslation()
   const action = useAction()
   const [form, setForm] = useState({ current: '', next: '' })
-  const [saved, setSaved] = useState(false)
   async function submit(e: FormEvent) {
     e.preventDefault()
-    setSaved(false)
     if (form.next.length < MIN_PASSWORD_LENGTH) return action.setError('passwordShort')
     if (await action.run(() => api('POST', '/me/password', form))) {
       setForm({ current: '', next: '' })
-      setSaved(true)
+      notify(t('common.saved'))
     }
   }
   return (
@@ -119,7 +115,6 @@ function Password() {
       </div>
       <p className="small muted">{t('auth.passwordHint', { count: MIN_PASSWORD_LENGTH })} {t('settings.passwordHint')}</p>
       <ErrorText code={action.error} />
-      {saved && <p role="status">{t('common.saved')}</p>}
       <div><button disabled={action.busy || !form.current || !form.next}>{t('settings.password')}</button></div>
     </form>
   )
