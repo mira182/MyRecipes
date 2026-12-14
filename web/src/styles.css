@@ -182,6 +182,14 @@ button.icon[aria-expanded='true'] { border-color: var(--color-primary); }
 /* A recipe's YouTube link, shown in the card's bottom right corner. */
 .cards > li { position: relative; }
 .card-video { position: absolute; right: 1rem; bottom: 1rem; }
+/* The compact list: one row per recipe, with a small square photo on the left. */
+.cards.compact { gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); }
+.card.compact { display: grid; grid-template-columns: 4.5rem 1fr; align-content: center; column-gap: 0.8rem; row-gap: 0.15rem; padding: 0.5rem; }
+.card.compact > * { grid-column: 2; }
+.card.compact > .photo { grid-column: 1; grid-row: 1 / span 4; width: 4.5rem; height: 4.5rem; margin: 0; border-radius: calc(var(--radius) / 1.5); aspect-ratio: 1; }
+.card.compact > .photo svg { width: 2.25rem; height: 2.25rem; }
+.card.compact h2 { font-size: 1.05rem; }
+.card.compact .foot { margin-top: 0; }
 .kcal { color: var(--color-calories); font-weight: 700; font-variant-numeric: tabular-nums; }
 .kcal.big { font-size: 2.1rem; line-height: 1.1; }
 .lines > li { padding: 0.6rem 0; border-top: 1px solid var(--color-border); }
@@ -276,6 +284,15 @@ dialog.cooking:not([open]) { display: none; }
 .cooking-head { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 0.5rem; }
 .cooking-step { font-size: clamp(1.4rem, 5vw, 2.2rem); line-height: 1.45; white-space: pre-line; }
 .cooking-nav { max-width: 48rem; width: 100%; margin: 0 auto; }
+/* Running timers. One that has ended is orange and pulses until it's dismissed. */
+.timers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.timers > li { align-items: center; padding: 0.5rem 0.75rem; }
+.timer-clock { font-size: 1.5rem; }
+.timer-done { border-color: var(--color-primary); color: var(--color-primary); font-weight: 700; animation: pulse 1s ease-in-out infinite alternate; }
+@keyframes pulse { to { background: color-mix(in srgb, var(--color-primary) 15%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .timer-done { animation: none; } }
+/* A food category's heading on the shopping list. */
+.shopping-group h2 { margin: 0.4rem 0 0; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; }
 .favourite { color: var(--color-primary); }
 .favourite svg { vertical-align: -0.1em; }
 /* The icons for a recipe: favourite, bookmark, cooked, shopping list, plan, then edit and delete.

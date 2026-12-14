@@ -11,6 +11,7 @@ import { pool } from './db.ts'
 import { HttpError } from './http.ts'
 import { imageRoutes } from './images.ts'
 import { importKeyRoutes, importRoutes } from './importApi.ts'
+import { webImportRoutes } from './webImport.ts'
 import { planningRoutes } from './planning.ts'
 import { recipeRoutes } from './recipes.ts'
 
@@ -79,6 +80,7 @@ export async function buildApp(options: { logger?: boolean } = {}) {
     imageRoutes(secure)
     planningRoutes(secure)
     importKeyRoutes(secure)
+    webImportRoutes(secure)
   })
 
   const web = fileURLToPath(new URL('../../web/dist', import.meta.url))

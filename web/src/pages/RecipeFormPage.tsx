@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
   amountInBasis, CATEGORIES, convertText, isCalorieFree, MEALS, nameMatches, normalize, parseIngredient, recipeNutrition, tagsByLastUse,
-  type Category, type Food, type Ingredient, type Recipe, type RecipeInput, type Unit,
+  type Category, type Food, type Ingredient, type Recipe, type RecipeInput, type Unit, type WebRecipe,
 } from '@myrecipes/shared'
 import { api, queryClient, recipeImageUrl, saveCalorieFree, useAction, useFoods, useHousehold, useRecipes, useUser } from '../api.ts'
 import { Combobox, type ComboOption } from '../Combobox.tsx'
@@ -122,10 +122,11 @@ function RecipeForm({ recipe, foods, canShare, allRecipes }: {
   const update = (key: number, change: Partial<Row> | Partial<Heading>) =>
     setItems((current) => current.map((i) => (i.key === key ? { ...i, ...change } as Item : i)))
 
-  function addPasted() {
+  /** Ingredient lines as form rows, and how many had their units converted. */
+  function fromLines(lines: string[]): { added: Item[]; count: number } {
     // Lines ending in a colon are headings, such as "For the sauce:".
     let count = 0
-    const added = pasted.split('\n').flatMap((line): Item[] => {
+    const added = lines.flatMap((line): Item[] => {
       if (line.trim().endsWith(':')) return [{ key: nextKey++, heading: line.trim().slice(0, -1).trim() }]
       const p = parseIngredient(line, calorieFree)
       if (!p) return []
@@ -136,10 +137,35 @@ function RecipeForm({ recipe, foods, canShare, allRecipes }: {
         foodId: foods.find((f) => normalize(f.name) === normalize(p.name))?.id ?? null,
       }]
     })
+    return { added, count }
+  }
+  function addPasted() {
+    const { added, count } = fromLines(pasted.split('\n'))
     setItems([...kept, ...added])
     setConverted(count)
     setPasted('')
   }
+
+  // A new recipe can be filled in from a recipe website's link. It's only saved once checked and saved as usual.
+  const importing = useAction()
+  const [link, setLink] = useState('')
+  async function importLink(e: FormEvent) {
+    e.preventDefault()
+    const found = await importing.run(() => api<WebRecipe>('POST', '/recipes/from-link', { url: link.trim() }))
+    if (!found) return
+    set({ title: found.title, servings: found.servings ?? form.servings, minutes: found.minutes, sourceUrl: found.sourceUrl })
+    setSteps(found.steps.join('\n'))
+    const { added, count } = fromLines(found.ingredients)
+    setItems(added.length ? added : [blankRow()])
+    setConverted(count)
+    if (found.image) {
+      const bytes = Uint8Array.from(atob(found.image.data), (c) => c.charCodeAt(0))
+      setPhoto(new File([bytes], `photo.${found.image.type.split('/')[1]}`, { type: found.image.type }))
+    }
+    setLink('')
+    setImported(true)
+  }
+  const [imported, setImported] = useState(false)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -192,6 +218,25 @@ function RecipeForm({ recipe, foods, canShare, allRecipes }: {
     <>
       <form className="stack" onSubmit={submit} noValidate>
         <h1>{t(recipe ? 'form.editTitle' : 'form.newTitle')}</h1>
+        {!recipe && (
+          // Its own form inside the page's: Enter here imports rather than saving the recipe.
+          <section className="panel stack-s">
+            <div className="stack-s">
+              <strong id="import-link-label">{t('form.importLink')}</strong>
+              <span className="row nowrap">
+                <input className="grow" type="url" inputMode="url" placeholder="https://" value={link} form="import-link"
+                  aria-labelledby="import-link-label" aria-describedby="import-link-hint"
+                  onChange={(e) => setLink(e.target.value)} />
+                <button className="primary" form="import-link" disabled={importing.busy || !link.trim()}>
+                  {importing.busy ? t('form.importing') : t('form.import')}
+                </button>
+              </span>
+            </div>
+            <span className="small muted" id="import-link-hint">{t('form.importHint')}</span>
+            <ErrorText code={importing.error} />
+            {imported && <p className="notice small" role="status">{t('form.imported')}</p>}
+          </section>
+        )}
         {recipe?.translations.length ? <p className="notice small">{t('form.editingOriginal')}</p> : null}
         <section className="panel stack">
           <Field label={t('form.title')}>
@@ -275,6 +320,7 @@ function RecipeForm({ recipe, foods, canShare, allRecipes }: {
           </div>
         </div>
       </form>
+      <form id="import-link" hidden onSubmit={importLink} />
       {picking && (
         <FoodPicker name={picking.name} onClose={() => setPicking(null)}
           onPick={(food) => {

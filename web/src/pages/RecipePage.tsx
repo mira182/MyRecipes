@@ -58,8 +58,18 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
   const toggleBookmark = () =>
     action.run(() => api('PUT', `/recipes/${recipe.id}/bookmark`, { bookmarked: !recipe.bookmarked }), 'recipes')
   async function markCooked() {
-    const cooked = await action.run(() => api<{ id: string }>('POST', `/recipes/${recipe.id}/cooked`), 'recipes')
-    if (cooked) notifyUndo(t('recipe.cookedNow'), () => api('DELETE', `/cooked/${cooked.id}`), 'recipes')
+    // A bookmarked recipe has now been tried, so it leaves the "to try" list. Undo puts both back.
+    const { id, bookmarked } = recipe
+    const cooked = await action.run(async () => {
+      const result = await api<{ id: string }>('POST', `/recipes/${id}/cooked`)
+      if (bookmarked) await api('PUT', `/recipes/${id}/bookmark`, { bookmarked: false })
+      return result
+    }, 'recipes')
+    if (!cooked) return
+    notifyUndo(t(bookmarked ? 'recipe.cookedTried' : 'recipe.cookedNow'), async () => {
+      await api('DELETE', `/cooked/${cooked.id}`)
+      if (bookmarked) await api('PUT', `/recipes/${id}/bookmark`, { bookmarked: true })
+    }, 'recipes')
   }
   // The pot beside the title is filled when the recipe was cooked today, on this device's calendar.
   // Pressing it again unmarks today, in case it was pressed by mistake.

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { scaleAmount, stepIngredients, type Recipe } from '@myrecipes/shared'
+import { scaleAmount, stepIngredients, stepTimers, type Recipe } from '@myrecipes/shared'
 import { Scaled, useFormat } from './ui.tsx'
 
 /** Keeps the screen on while mounted, where the browser allows it. Returns whether it does. */
@@ -33,6 +33,62 @@ function useScreenAwake(): boolean {
   return awake
 }
 
+/** A running timer: what it's for, and when it ends. */
+interface Timer { id: number; text: string; step: number; ends: number }
+let nextTimer = 1
+
+/** Minutes and seconds, or hours too: "4:05", "1:02:00". */
+const clock = (seconds: number) => {
+  const s = Math.max(0, Math.ceil(seconds))
+  const two = (n: number) => String(n).padStart(2, '0')
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`
+}
+
+/** A few short beeps and a buzz, for when a timer ends. Quietly does nothing where sound isn't allowed. */
+function ring() {
+  navigator.vibrate?.([300, 150, 300, 150, 300])
+  try {
+    const audio = new AudioContext()
+    for (let i = 0; i < 3; i++) {
+      const tone = audio.createOscillator()
+      const volume = audio.createGain()
+      tone.frequency.value = 880
+      volume.gain.value = 0.3
+      tone.connect(volume).connect(audio.destination)
+      tone.start(audio.currentTime + i * 0.4)
+      tone.stop(audio.currentTime + i * 0.4 + 0.25)
+    }
+    setTimeout(() => void audio.close(), 2000)
+  } catch { /* The vibration and the message on screen are enough. */ }
+}
+
+/** Timers started from the steps. They keep running when moving between steps, and ring when they end. */
+function useTimers() {
+  const [timers, setTimers] = useState<Timer[]>([])
+  const [now, setNow] = useState(Date.now())
+  const rung = useRef(new Set<number>())
+  useEffect(() => {
+    if (!timers.length) return
+    const tick = setInterval(() => {
+      const time = Date.now()
+      setNow(time)
+      for (const timer of timers) {
+        if (timer.ends <= time && !rung.current.has(timer.id)) {
+          rung.current.add(timer.id)
+          ring()
+        }
+      }
+    }, 250)
+    return () => clearInterval(tick)
+  }, [timers])
+  return {
+    timers, now,
+    start: (text: string, seconds: number, step: number) =>
+      setTimers((list) => [...list, { id: nextTimer++, text, step, ends: Date.now() + seconds * 1000 }]),
+    stop: (id: number) => setTimers((list) => list.filter((timer) => timer.id !== id)),
+  }
+}
+
 /**
  * The recipe's steps one at a time, in large text, with the ingredients each step mentions, for
  * following on a phone while cooking. `servings` is the number of portions chosen on the recipe page.
@@ -50,6 +106,7 @@ export function CookingMode({ recipe, servings, onClose, onCooked }: {
   const id = useId()
   const [step, setStep] = useState(0)
   const awake = useScreenAwake()
+  const { timers, now, start, stop } = useTimers()
   const count = recipe.steps.length
   const last = step === count - 1
   const factor = servings / recipe.servings
@@ -63,6 +120,7 @@ export function CookingMode({ recipe, servings, onClose, onCooked }: {
 
   const text = recipe.steps[step] ?? ''
   const used = stepIngredients(text, recipe.ingredients)
+  const times = stepTimers(text)
   return (
     <dialog ref={ref} className="cooking" aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose() }}
       onKeyDown={(e) => {
@@ -80,6 +138,34 @@ export function CookingMode({ recipe, servings, onClose, onCooked }: {
         </div>
         <div className="meter" aria-hidden="true"><div style={{ width: `${((step + 1) / count) * 100}%` }} /></div>
         <p className="cooking-step" aria-live="polite"><Scaled text={text} factor={factor} /></p>
+        {times.length > 0 && (
+          <div className="row">
+            {times.map((time, n) => (
+              <button type="button" key={n} onClick={() => start(time.text, time.seconds, step)}>
+                ⏱ {t('cook.startTimer', { time: time.text })}
+              </button>
+            ))}
+          </div>
+        )}
+        {timers.length > 0 && (
+          <ul className="timers" aria-label={t('cook.timers')}>
+            {timers.map((timer) => {
+              const left = (timer.ends - now) / 1000
+              const done = left <= 0
+              return (
+                <li key={timer.id} className={`panel row nowrap${done ? ' timer-done' : ''}`} role={done ? 'alert' : undefined}>
+                  <span className="grow">
+                    {done ? t('cook.timerDone', { time: timer.text }) : timer.text}
+                    <span className="muted small"> · {t('cook.step', { n: timer.step + 1, count })}</span>
+                  </span>
+                  {!done && <strong className="num timer-clock">{clock(left)}</strong>}
+                  <button type="button" className="quiet icon" aria-label={t('cook.stopTimer', { time: timer.text })}
+                    onClick={() => stop(timer.id)}>×</button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
         {used.length > 0 && (
           <section className="panel stack-s">
             <h3 className="muted">{t('cook.forStep')}</h3>

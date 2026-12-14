@@ -7,7 +7,7 @@ import {
 } from '@myrecipes/shared'
 import { useHousehold, useRecipes, useShownRecipe, useUser } from '../api.ts'
 import { RecipeImage } from '../RecipeImage.tsx'
-import { getRecentTags, rememberTags } from '../settings.ts'
+import { getRecentTags, getRecipeView, rememberTags, setRecipeView, type RecipeView } from '../settings.ts'
 import { ChipInput, Field, isYouTube, NumberInput, Pending, useFormat } from '../ui.tsx'
 
 /** Most tags shown as quick buttons under the search. The rest can be chosen under Filters. */
@@ -27,6 +27,12 @@ export function RecipesPage() {
   const [pantry, setPantry] = useState(remembered.pantry)
   const [open, setOpen] = useState(remembered.open)
   const [sort, setSort] = useState(remembered.sort)
+  const [view, setView] = useState<RecipeView>(getRecipeView)
+  const toggleView = () => {
+    const next = view === 'list' ? 'cards' : 'list'
+    setRecipeView(next)
+    setView(next)
+  }
   Object.assign(remembered, { filter, pantry, open, sort })
   const set = (change: Partial<RecipeFilter>) => setFilter((f) => ({ ...f, ...change }))
 
@@ -76,6 +82,11 @@ export function RecipesPage() {
           <Icon path="M22 3H2l8 9.46V19l4 2v-8.54L22 3z" />
         </button>
         <SortMenu value={sort} onChange={setSort} />
+        {/* Shows what tapping it switches to: rows for the list, squares for the cards. */}
+        <button className="icon" aria-pressed={view === 'list'} onClick={toggleView}
+          aria-label={t('recipes.compact')} title={t('recipes.compact')}>
+          <Icon path={view === 'list' ? CARDS_ICON : LIST_ICON} />
+        </button>
       </div>
       <div className="filter-group" role="group" aria-labelledby="suitable-for">
         <strong id="suitable-for">{t('search.suitableFor')}</strong>
@@ -157,13 +168,13 @@ export function RecipesPage() {
               <button onClick={() => { setFilter(EMPTY_FILTER); setPantry([]) }}>{t('search.clear')}</button>
             </div>
           )}
-          <ul className="cards">
+          <ul className={`cards${view === 'list' ? ' compact' : ''}`}>
             {results.map(({ recipe, have, needed }) => (
               <li key={recipe.id}>
-                <RecipeCard recipe={recipe} mine={recipe.ownerId === user.id}
+                <RecipeCard recipe={recipe} mine={recipe.ownerId === user.id} compact={view === 'list'}
                   match={needed ? t('search.match', { have, needed }) : ''} />
-                {/* Beside the card's link, not inside it: a link can't hold another link. */}
-                {recipe.sourceUrl && isYouTube(recipe.sourceUrl) && (
+                {/* Beside the card's link, not inside it: a link can't hold another link. The list leaves it to the recipe page. */}
+                {view === 'cards' && recipe.sourceUrl && isYouTube(recipe.sourceUrl) && (
                   <a className="card-video small" href={recipe.sourceUrl} target="_blank" rel="noreferrer">
                     ▶ {t('recipe.openVideo')}
                   </a>
@@ -177,12 +188,13 @@ export function RecipesPage() {
   )
 }
 
-function RecipeCard({ recipe, mine, match }: { recipe: Recipe; mine: boolean; match: string }) {
+/** In the list, each recipe is one short row: a small photo, its title, time and calories. */
+function RecipeCard({ recipe, mine, match, compact }: { recipe: Recipe; mine: boolean; match: string; compact: boolean }) {
   const { t } = useTranslation()
   const format = useFormat()
   const n = recipeNutrition(recipe.ingredients)
   return (
-    <Link className="panel card" to={`/recipes/${recipe.id}`}>
+    <Link className={`panel card${compact ? ' compact' : ''}`} to={`/recipes/${recipe.id}`}>
       <RecipeImage recipe={recipe} size="thumbnail" />
       <span className="small muted">
         {t(`categories.${recipe.category}`)}
@@ -191,12 +203,12 @@ function RecipeCard({ recipe, mine, match }: { recipe: Recipe; mine: boolean; ma
       </span>
       <h2>{recipe.favourite && <span className="favourite" title={t('recipe.favourite')}>★ </span>}
         {recipe.bookmarked && <span className="favourite" title={t('recipe.bookmark')}><Icon size={16} path={BOOKMARK} /> </span>}{recipe.title}</h2>
-      {recipe.meals.length > 0 && (
+      {!compact && recipe.meals.length > 0 && (
         <span className="small muted">{t('search.suitableFor')}: {recipe.meals.map((m) => t(`meals.${m}`)).join(', ')}</span>
       )}
-      {recipe.lastCooked && <span className="small muted">{t('recipe.lastCooked', { when: format.ago(recipe.lastCooked) })}</span>}
+      {!compact && recipe.lastCooked && <span className="small muted">{t('recipe.lastCooked', { when: format.ago(recipe.lastCooked) })}</span>}
       {match && <strong className="small">{match}</strong>}
-      {recipe.tags.length > 0 && (
+      {!compact && recipe.tags.length > 0 && (
         <span className="row">{recipe.tags.slice(0, 4).map((tag) => <span className="chip" key={tag}>{tag}</span>)}</span>
       )}
       <span className="foot small">
@@ -217,6 +229,8 @@ const SORT_ICONS: Record<RecipeSort, string> = {
 }
 
 const BOOKMARK = 'M6 2.5h12v19l-6-4.5-6 4.5z'
+const LIST_ICON = 'M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01'
+const CARDS_ICON = 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'
 
 function Icon({ path, size = 22 }: { path: string; size?: number }) {
   return (

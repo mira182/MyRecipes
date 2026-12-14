@@ -20,7 +20,7 @@
     "haveAccount": "Už mám účet", "noAccount": "Vytvořit nový účet"
   },
   "recipes": {
-    "title": "Recepty", "add": "Přidat recept", "emptyTitle": "Zatím žádné recepty",
+    "title": "Recepty", "add": "Přidat recept", "compact": "Kompaktní seznam", "emptyTitle": "Zatím žádné recepty",
     "emptyText": "Přidejte svůj první recept. Ingredience můžete vložit jako text a americké jednotky se převedou na metrické.",
     "count_one": "{{count}} recept", "count_few": "{{count}} recepty", "count_many": "{{count}} receptu", "count_other": "{{count}} receptů",
     "hidden_one": "{{count}} recept je skrytý kvůli hledání nebo filtrům.",
@@ -47,7 +47,7 @@
     "openSource": "Původní recept", "openVideo": "Video na YouTube", "sharedLabel": "Sdílený", "toShopping": "Přidat na nákupní seznam", "toPlan": "Přidat do plánu",
     "addedToShopping": "Přidáno na nákupní seznam.", "addedToPlan": "Přidáno do jídelníčku.",
     "deleteQuestion": "Smazat tento recept? Zmizí také z jídelníčků.", "deleted": "Recept byl smazán.",
-    "favourite": "Oblíbený", "bookmark": "Uložit k vyzkoušení", "markCooked": "Uvařeno", "cookedNow": "Označeno jako uvařené.", "lastCooked": "Naposledy uvařeno {{when}}",
+    "favourite": "Oblíbený", "bookmark": "Uložit k vyzkoušení", "markCooked": "Uvařeno", "cookedNow": "Označeno jako uvařené.", "cookedTried": "Označeno jako uvařené a odebráno z Vyzkoušet.", "lastCooked": "Naposledy uvařeno {{when}}",
     "cook": "Začít vařit",
     "scaledHint": "Tučně zvýrazněná množství jsou přepočítaná na zvolený počet porcí.",
     "translatedFrom": "Přeloženo z jazyka: {{language}}.", "original": "Původní znění, jazyk: {{language}}.",
@@ -62,7 +62,10 @@
     "incomplete": "Kalorie nejsou úplné. Nezapočítáno: {{names}}."
   },
   "form": {
-    "newTitle": "Nový recept", "editTitle": "Upravit recept",
+    "newTitle": "Nový recept",
+    "importLink": "Vyplnit z webu s recepty", "import": "Vyplnit", "importing": "Načítám…",
+    "importHint": "Vložte odkaz na stránku s receptem. Většina webů s recepty funguje. Před uložením vše zkontrolujte.",
+    "imported": "Vyplněno ze stránky. Zkontrolujte ingredience, kategorii a jídla a pak uložte.", "editTitle": "Upravit recept",
     "editingOriginal": "Upravujete recept tak, jak byl napsán. Po uložení se v ostatních jazycích znovu zobrazí, až se jeho překlad aktualizuje příkazem /translate-recipes.", "title": "Název receptu", "minutes": "Celkový čas (minuty)",
     "meals": "Vhodné pro (používá plánovač jídel)", "tags": "Štítky", "source": "Odkaz na původní recept (nepovinný)",
     "photo": "Fotka", "photoPreview": "Náhled fotky", "addPhoto": "Přidat fotku", "changePhoto": "Změnit fotku", "removePhoto": "Odebrat fotku",
@@ -126,7 +129,8 @@
   },
   "cook": {
     "step": "Krok {{n}} z {{count}}", "previous": "Předchozí", "next": "Další", "forStep": "V tomto kroku",
-    "done": "Hotovo, uvařeno", "awake": "Během vaření obrazovka nezhasne."
+    "done": "Hotovo, uvařeno", "awake": "Během vaření obrazovka nezhasne.",
+    "startTimer": "Minutka: {{time}}", "timers": "Minutky", "timerDone": "Čas vypršel: {{time}}", "stopTimer": "Zastavit minutku: {{time}}"
   },
   "plan": {
     "removed": "Odebráno z plánu: {{name}}",
@@ -200,6 +204,7 @@
     "goalRange": "Zadejte denní cíl v rozmezí 500 až 10 000 kcal.", "mealsRequired": "Vyberte alespoň jedno jídlo.",
     "recipeRequired": "Vyberte recept.", "titleRequired": "Zadejte název receptu.", "servingsRequired": "Zadejte počet porcí.",
     "ingredientsRequired": "Přidejte alespoň jednu ingredienci.", "urlInvalid": "Odkaz musí začínat http:// nebo https://.",
+    "linkFailed": "Stránku se nepodařilo otevřít. Zkontrolujte odkaz a zkuste to znovu.", "noRecipeFound": "Na této stránce se nepodařilo najít recept. Můžete ho ale přepsat ručně.",
     "barcodeInvalid": "Tohle není platný čárový kód. Zkontrolujte číslo: má 8 až 14 číslic a poslední z nich je kontrolní.",
     "cameraDenied": "Kamera není povolená. Povolte ji pro tuto stránku v nastavení prohlížeče, nebo číslo opište.",
     "cameraMissing": "Nenašla se žádná kamera. Číslo opište ručně.",

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   addDays, autoTags, bySection, categoryFromOpenFoodFacts, categoryFromUsda, convertText, displayAmount, EMPTY_FILTER, filterRecipes,
-  generatePlan, guessFoodCategory, inCalorieFreeList, isValidBarcode, parseIngredient, parseNumber,
-  rankByPantry, recipeNutrition, sameWord, scaleAmount, scaleText, sortRecipes, stepIngredients, tagsByLastUse, withAutoTags, type Food, type Ingredient, type Recipe,
+  generatePlan, groupShopping, guessFoodCategory, inCalorieFreeList, isValidBarcode, parseIngredient, parseNumber,
+  rankByPantry, recipeNutrition, sameWord, scaleAmount, scaleText, sortRecipes, stepIngredients, stepTimers, tagsByLastUse, withAutoTags, type Food, type Ingredient, type Recipe,
 } from '../src/index.ts'
 
 const food = (over: Partial<Food> = {}): Food => ({
@@ -363,5 +363,38 @@ describe('favourites and cooking', () => {
     expect(names('Prsa osolte a opečte na oleji.')).toEqual(['kuřecí prsa', 'olivový olej'])
     expect(names('Season with pepper and serve with rice.')).toEqual(['salt and pepper', 'rice'])
     expect(names('Stir and cook for 5 minutes.')).toEqual([])
+  })
+})
+
+describe('step timers', () => {
+  const times = (text: string) => stepTimers(text).map((t) => [t.text, t.seconds])
+  it('finds times in English and Czech', () => {
+    expect(times('Simmer for 10 minutes, then bake 1 hour.')).toEqual([['10 minutes', 600], ['1 hour', 3600]])
+    expect(times('Dusíme 15 minut a pečeme 1,5 hodiny.')).toEqual([['15 minut', 900], ['1,5 hodiny', 5400]])
+    expect(times('Rest 30 sec. Fry 2 min.')).toEqual([['30 sec', 30], ['2 min', 120]])
+    expect(times('Necháme odpočinout půl hodiny.')).toEqual([['půl hodiny', 1800]])
+  })
+  it('uses the shorter end of a range', () => {
+    expect(times('Bake 25-30 min until golden.')).toEqual([['25-30 min', 1500]])
+    expect(times('Vaříme 10 až 12 minut.')).toEqual([['10 až 12 minut', 600]])
+  })
+  it('ignores amounts and words that only start like a unit', () => {
+    expect(times('Add 2 slices of bread and 200 ml milk at 180 °C.')).toEqual([])
+    expect(times('Přidáme 2 hrnky mouky a 3 minuty míchat.')).toEqual([['3 minuty', 180]])
+  })
+})
+
+describe('shopping groups', () => {
+  it('splits the list by food category in the Foods page order', () => {
+    const items = [{ name: 'milk' }, { name: 'carrots' }, { name: 'mystery' }, { name: 'cheese' }]
+    expect(groupShopping(items, guessFoodCategory)).toEqual([
+      { category: 'vegetables', items: [{ name: 'carrots' }] },
+      { category: 'dairy', items: [{ name: 'milk' }, { name: 'cheese' }] },
+      { category: 'other', items: [{ name: 'mystery' }] },
+    ])
+  })
+  it('puts herbs and salt with the spices, but bell peppers with the vegetables', () => {
+    expect(['petržel', 'jemná mořská sůl', 'fresh dill', 'red bell pepper'].map(guessFoodCategory))
+      .toEqual(['spices', 'spices', 'spices', 'vegetables'])
   })
 })

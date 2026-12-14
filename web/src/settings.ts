@@ -64,6 +64,11 @@ let recentTags: string[] = (() => {
 
 /** Tags last searched by on this device, the latest first. */
 export const getRecentTags = () => recentTags
+
+/** The recipe list as large cards with photos, or as a compact list that fits more on a phone. */
+export type RecipeView = 'cards' | 'list'
+export const getRecipeView = (): RecipeView => load('recipeView') === 'list' ? 'list' : 'cards'
+export const setRecipeView = (view: RecipeView) => store('recipeView', view)
 /** Remembers tags just searched by, so they're suggested first next time. */
 export function rememberTags(tags: string[]) {
   if (!tags.length) return

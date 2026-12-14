@@ -403,6 +403,13 @@ describe('API', () => {
     expect((await ben.call('GET', '/api/shopping')).body).toHaveLength(2)
   })
 
+  it('fills in a recipe from a link only for signed-in people and public pages', async () => {
+    expect((await client().call('POST', '/api/recipes/from-link', { url: 'https://example.com/' })).status).toBe(401)
+    expect((await anna.call('POST', '/api/recipes/from-link', { url: 'http://127.0.0.1:3000/api/health' })).body).toEqual({ error: 'linkFailed' })
+    expect((await anna.call('POST', '/api/recipes/from-link', { url: 'javascript:alert(1)' })).body).toEqual({ error: 'urlInvalid' })
+    expect((await anna.call('POST', '/api/recipes/from-link', {})).status).toBe(400)
+  })
+
   it('ticks and unticks the whole shared list in one request', async () => {
     await eve.call('POST', '/api/shopping', { items: [{ name: 'Bread', amount: null, unit: null }] })
     const checkedOf = async (user: typeof anna) => (await user.call('GET', '/api/shopping')).body.map((i: any) => i.checked)

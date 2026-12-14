@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { parseIngredient, type ShoppingItem } from '@myrecipes/shared'
-import { api, notifyUndo, useAction, useHousehold, useShopping } from '../api.ts'
+import { FOOD_CATEGORY_ICONS, groupShopping, guessFoodCategory, normalize, parseIngredient, type ShoppingItem } from '@myrecipes/shared'
+import { api, notifyUndo, useAction, useFoods, useHousehold, useShopping } from '../api.ts'
+import { categoryOf } from '../FoodDialog.tsx'
 import { ErrorText, Icon, ICON_PATHS, Pending, useFormat } from '../ui.tsx'
 
 /** A removed item as the server returns it, so it can be put back. */
@@ -13,6 +14,7 @@ export function ShoppingPage() {
   const action = useAction()
   const list = useShopping()
   const household = useHousehold()
+  const foods = useFoods()
   const [text, setText] = useState('')
 
   async function add(e: FormEvent) {
@@ -32,6 +34,9 @@ export function ShoppingPage() {
     const items = result.removed
     notifyUndo(text(items.length), () => api('POST', '/shopping/restore', { items }), 'shopping')
   }
+  // Grouped by the saved food's category where there is one with the same name, otherwise a guess from the name.
+  const savedCategory = new Map((foods.data ?? []).map((f) => [normalize(f.name), categoryOf(f)]))
+  const groups = groupShopping(list.data ?? [], (name) => savedCategory.get(normalize(name)) ?? guessFoodCategory(name))
   const allChecked = !!list.data?.length && list.data.every((i) => i.checked)
   const someChecked = !!list.data?.some((i) => i.checked)
 
@@ -65,7 +70,14 @@ export function ShoppingPage() {
               </button>
             )}
           </li>
-          {list.data.map((item) => (
+          {groups.flatMap(({ category, items }) => [
+            // Headings only help once there's more than one group.
+            ...(groups.length > 1 ? [
+              <li className="shopping-group" key={category}>
+                <h2 className="small muted">{FOOD_CATEGORY_ICONS[category]} {t(`foodCategories.${category}`)}</h2>
+              </li>,
+            ] : []),
+            ...items.map((item) => (
             <li className="row" key={item.id}>
               <label className="check grow">
                 <input type="checkbox" checked={item.checked} disabled={action.busy} onChange={() => toggle(item)} />
@@ -76,7 +88,8 @@ export function ShoppingPage() {
               <button className="danger icon" aria-label={t('common.removeItem', { name: item.name })} disabled={action.busy}
                 onClick={() => remove(`/shopping/${item.id}`, () => t('shopping.removed', { name: item.name }))}>×</button>
             </li>
-          ))}
+            )),
+          ])}
         </ul>
       )}
     </div>

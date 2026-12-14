@@ -58,6 +58,11 @@ const KEYWORDS: [FoodCategory, string[]][] = [
     'raspberries', 'blueberries', 'avocado', 'kiwi', 'melon', 'watermelon', 'raisins', 'ovoce', 'jablko', 'jablka', 'banan',
     'banany', 'citron', 'limetka', 'pomeranc', 'jahody', 'hrozny', 'hruska', 'broskev', 'svestky', 'tresne', 'ananas',
     'maliny', 'boruvky', 'avokado', 'meloun', 'rozinky']],
+  // After vegetables, so "bell pepper" and "paprika" stay vegetables.
+  ['spices', ['salt', 'pepper', 'parsley', 'dill', 'chives', 'basil', 'oregano', 'thyme', 'rosemary', 'marjoram', 'cumin',
+    'caraway', 'cinnamon', 'nutmeg', 'bay', 'coriander', 'cilantro', 'mint', 'sage', 'turmeric', 'curry', 'vanilla',
+    'sul', 'pepr', 'petrzel', 'petrzelka', 'kopr', 'pazitka', 'bazalka', 'tymian', 'rozmaryn', 'majoranka', 'kmin',
+    'skorice', 'muskatovy', 'bobkovy', 'koriandr', 'mata', 'salvej', 'kurkuma', 'vanilka', 'koreni']],
   ['drinks', ['water', 'juice', 'coffee', 'tea', 'wine', 'beer', 'soda', 'cola', 'lemonade', 'voda', 'dzus', 'kava',
     'caj', 'vino', 'pivo', 'limonada', 'mineralka']],
 ]

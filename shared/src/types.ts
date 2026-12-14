@@ -102,6 +102,18 @@ export interface PlanEntry {
 }
 
 export interface ShoppingInput { name: string; amount: number | null; unit: Unit | null }
+/** A recipe read from a website's link, for the recipe form. Ingredients are lines, converted like pasted text. */
+export interface WebRecipe {
+  title: string
+  servings: number | null
+  minutes: number | null
+  sourceUrl: string
+  ingredients: string[]
+  steps: string[]
+  /** The photo, base64-encoded, or null if the page had none that could be downloaded. */
+  image: { type: string; data: string } | null
+}
+
 export interface ShoppingItem extends ShoppingInput { id: string; checked: boolean }
 
 /** Languages the app is translated into. The web app also needs a locale file for each. */
