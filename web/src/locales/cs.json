@@ -47,7 +47,7 @@
     "openSource": "Původní recept", "openVideo": "Video na YouTube", "sharedLabel": "Sdílený", "toShopping": "Přidat na nákupní seznam", "toPlan": "Přidat do plánu",
     "addedToShopping": "Přidáno na nákupní seznam.", "addedToPlan": "Přidáno do jídelníčku.",
     "deleteQuestion": "Smazat tento recept? Zmizí také z jídelníčků.", "deleted": "Recept byl smazán.",
-    "favourite": "★ Oblíbený", "markCooked": "Uvařeno", "cookedNow": "Označeno jako uvařené.", "lastCooked": "Naposledy uvařeno {{when}}",
+    "favourite": "Oblíbený", "markCooked": "Uvařeno", "cookedNow": "Označeno jako uvařené.", "lastCooked": "Naposledy uvařeno {{when}}",
     "cook": "Začít vařit",
     "scaledHint": "Tučně zvýrazněná množství jsou přepočítaná na zvolený počet porcí.",
     "translatedFrom": "Přeloženo z jazyka: {{language}}.", "original": "Původní znění, jazyk: {{language}}.",

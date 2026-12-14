@@ -45,7 +45,7 @@
     "openSource": "Original recipe", "openVideo": "Watch on YouTube", "sharedLabel": "Shared", "toShopping": "Add to shopping list", "toPlan": "Add to plan",
     "addedToShopping": "Added to the shopping list.", "addedToPlan": "Added to the meal plan.",
     "deleteQuestion": "Delete this recipe? It will also disappear from meal plans.", "deleted": "Recipe deleted.",
-    "favourite": "★ Favourite", "markCooked": "I cooked it", "cookedNow": "Marked as cooked.", "lastCooked": "Last cooked {{when}}",
+    "favourite": "Favourite", "markCooked": "I cooked it", "cookedNow": "Marked as cooked.", "lastCooked": "Last cooked {{when}}",
     "cook": "Start cooking",
     "scaledHint": "Amounts in bold have been adjusted for the number of portions you chose.",
     "translatedFrom": "Translated from {{language}}.", "original": "The original, in {{language}}.",

@@ -65,7 +65,12 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
       <Link to="/recipes">← {t('recipe.back')}</Link>
       <RecipeImage recipe={recipe} size="full" />
       <div className="stack-s">
-        <h1>{recipe.title}</h1>
+        <div className="title-row">
+          <h1>{recipe.title}</h1>
+          {/* A star, filled when it's a favourite, like on the recipe cards. */}
+          <button className="star" aria-pressed={recipe.favourite} aria-label={t('recipe.favourite')} disabled={action.busy}
+            onClick={toggleFavourite}>{recipe.favourite ? '★' : '☆'}</button>
+        </div>
         <p className="muted">
           {[
             t(`categories.${recipe.category}`),
@@ -99,7 +104,6 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
       <div className="row">
         <button className="primary" disabled={action.busy} onClick={addToShopping}>{t('recipe.toShopping')}</button>
         <button onClick={() => setPlanning(true)}>{t('recipe.toPlan')}</button>
-        <button aria-pressed={recipe.favourite} disabled={action.busy} onClick={toggleFavourite}>{t('recipe.favourite')}</button>
         <button disabled={action.busy} onClick={markCooked}>{t('recipe.markCooked')}</button>
         {recipe.ownerId === user.id && (
           <>

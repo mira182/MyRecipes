@@ -239,3 +239,11 @@ dialog.cooking:not([open]) { display: none; }
 .cooking-step { font-size: clamp(1.4rem, 5vw, 2.2rem); line-height: 1.45; white-space: pre-line; }
 .cooking-nav { max-width: 48rem; width: 100%; margin: 0 auto; }
 .favourite { color: var(--color-primary); }
+/* The favourite star beside a recipe's title. */
+.title-row { display: flex; align-items: flex-start; gap: 0.4rem; }
+.title-row h1 { flex: 1; min-width: 0; }
+button.star, button.star[aria-pressed='true'] {
+  flex: none; min-width: 2.75rem; min-height: 2.75rem; padding: 0; background: none; border: 0;
+  font-size: 1.9rem; line-height: 1; color: var(--color-muted); font-weight: 400;
+}
+button.star[aria-pressed='true'] { color: var(--color-primary); }
