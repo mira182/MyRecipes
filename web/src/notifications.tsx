@@ -3,10 +3,15 @@ import { useTranslation } from 'react-i18next'
 
 /** `done` confirms something worked and closes by itself. `notice` needs reading, so it stays until closed. */
 export type NotificationKind = 'done' | 'notice'
-interface Shown { id: number; text: string; kind: NotificationKind }
+/** A button in the notification, such as Undo. Pressing it also closes the notification. */
+export interface NotificationAction { label: string; run: () => void }
+interface Shown { id: number; text: string; kind: NotificationKind; action?: NotificationAction }
 
-/** How long a `done` notification stays, in milliseconds: at least 4 s, longer for long texts so they can be read. */
-const shownFor = (text: string) => Math.max(4000, text.length * 60)
+/**
+ * How long a `done` notification stays, in milliseconds: at least 4 s, longer for long texts so they
+ * can be read, and at least 8 s with a button, so there's time to press it.
+ */
+const shownFor = (text: string, action?: NotificationAction) => Math.max(action ? 8000 : 4000, text.length * 60)
 /** Older notifications are dropped beyond this, so a burst doesn't cover the screen. */
 const MOST = 3
 
@@ -21,12 +26,14 @@ export function dismiss(id: number) {
 
 /**
  * Shows a message in the app's one place for notifications, such as "Added to the shopping list".
- * Works from anywhere, and stays on screen when the page changes. The same text isn't shown twice at once.
+ * Works from anywhere, and stays on screen when the page changes. The same text isn't shown twice at
+ * once, unless it has a button: each Undo belongs to its own change.
  */
-export function notify(text: string, kind: NotificationKind = 'done') {
+export function notify(text: string, kind: NotificationKind = 'done', action?: NotificationAction) {
   const id = nextId++
-  changed([...list.filter((n) => n.text !== text), { id, text, kind }].slice(-MOST))
-  if (kind === 'done') setTimeout(() => dismiss(id), shownFor(text))
+  const others = action ? list : list.filter((n) => n.action || n.text !== text)
+  changed([...others, { id, text, kind, action }].slice(-MOST))
+  if (kind === 'done') setTimeout(() => dismiss(id), shownFor(text, action))
 }
 
 /** Clears notifications, for example when they no longer apply after moving to another week. */
@@ -47,6 +54,9 @@ export function Notifications() {
       {shown.map((n) => (
         <div key={n.id} className={`notification ${n.kind}`}>
           <span className="grow">{n.text}</span>
+          {n.action && (
+            <button type="button" className="quiet undo" onClick={() => { dismiss(n.id); n.action!.run() }}>{n.action.label}</button>
+          )}
           <button type="button" className="quiet icon" aria-label={t('common.close')} onClick={() => dismiss(n.id)}>×</button>
         </div>
       ))}

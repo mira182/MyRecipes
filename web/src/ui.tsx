@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { displayAmount, normalize, parseNumber, type Unit } from '@myrecipes/shared'
+import { displayAmount, normalize, parseNumber, scaleText, type Unit } from '@myrecipes/shared'
 import { errorCode } from './api.ts'
 import { Combobox } from './Combobox.tsx'
 
@@ -22,6 +22,15 @@ export function useFormat() {
       .format(new Date(`${date}T00:00:00Z`)),
     shortDay: (date: string) => new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' })
       .format(new Date(`${date}T00:00:00Z`)),
+    /** How long ago a moment was, in calendar days on this device: "today", "yesterday", "3 days ago", "2 months ago". */
+    ago: (moment: string) => {
+      const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+      const days = Math.max(0, Math.round((midnight(new Date()) - midnight(new Date(moment))) / 86_400_000))
+      const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+      if (days < 31) return relative.format(-days, 'day')
+      if (days < 365) return relative.format(-Math.round(days / 30.4), 'month')
+      return relative.format(-Math.round(days / 365), 'year')
+    },
   }
 }
 
@@ -239,4 +248,9 @@ export function isYouTube(url: string): boolean {
   } catch {
     return false
   }
+}
+
+/** Text with its metric amounts adjusted for the chosen portions. Changed amounts are bold. */
+export function Scaled({ text, factor }: { text: string; factor: number }) {
+  return <>{scaleText(text, factor).map((p, i) => (p.scaled ? <strong key={i}>{p.text}</strong> : p.text))}</>
 }

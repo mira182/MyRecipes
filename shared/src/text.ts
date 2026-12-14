@@ -28,6 +28,19 @@ export function nameMatches(name: string, query: string): boolean {
   return wanted.length > 0 && wanted.every((w) => have.some((h) => sameWord(h, w)))
 }
 
+/**
+ * The ingredients a recipe step mentions, for cooking mode. Steps usually shorten names ("add the
+ * chicken" for "chicken breasts"), so one word of the name is enough. Short and joining words, such
+ * as "of" or "and", are ignored.
+ */
+export function stepIngredients<T extends { name: string }>(step: string, ingredients: T[]): T[] {
+  const said = words(step)
+  const telling = (w: string) => w.length >= 3 && !JOINING_WORDS.has(w)
+  return ingredients.filter((i) => words(i.name).some((w) => telling(w) && said.some((s) => sameWord(s, w))))
+}
+/** Already without accents, as words() returns them. */
+const JOINING_WORDS = new Set(['and', 'the', 'for', 'with', 'nebo', 'pro', 'bez', 'jako', 'dle', 'podle'])
+
 /** Groups consecutive items of the same section, such as a sauce's ingredients, keeping their order. */
 export function bySection<T extends { section: string }>(items: T[]): { section: string; items: T[] }[] {
   const groups: { section: string; items: T[] }[] = []

@@ -33,7 +33,7 @@ async function process(upload: Buffer) {
 export async function storeImage(userId: string, recipeId: string, upload: Buffer): Promise<string> {
   const image = await process(upload)
   return transaction(async (db) => {
-    mustAffect(await db.query('select 1 from recipes where owner_id = $1 and id = $2 for update', [userId, recipeId]))
+    mustAffect(await db.query('select 1 from recipes where owner_id = $1 and id = $2 and deleted_at is null for update', [userId, recipeId]))
     const { rows } = await db.query(
       `insert into recipe_images (recipe_id, full_size, thumbnail) values ($1, $2, $3)
        on conflict (recipe_id) do update set version = gen_random_uuid(),
@@ -61,7 +61,7 @@ export function imageRoutes(app: FastifyInstance) {
   app.put('/api/recipes/:id/image', upload, async (req) => {
     const id = idFrom(req.params)
     // Check the owner before doing the expensive work, then again while saving.
-    const owned = 'select 1 from recipes where owner_id = $1 and id = $2'
+    const owned = 'select 1 from recipes where owner_id = $1 and id = $2 and deleted_at is null'
     mustAffect(await pool.query(owned, [req.user.id, id]))
     if (!Buffer.isBuffer(req.body)) throw new HttpError(400, 'imageInvalid')
     return { image: await storeImage(req.user.id, id, req.body) }
@@ -70,7 +70,7 @@ export function imageRoutes(app: FastifyInstance) {
   app.delete('/api/recipes/:id/image', async (req) => {
     mustAffect(await pool.query(
       `delete from recipe_images m using recipes r
-       where r.id = m.recipe_id and r.owner_id = $1 and r.id = $2`, [req.user.id, idFrom(req.params)]))
+       where r.id = m.recipe_id and r.owner_id = $1 and r.id = $2 and r.deleted_at is null`, [req.user.id, idFrom(req.params)]))
     return { ok: true }
   })
 }

@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import { bySection, recipeNutrition, scaleAmount, scaleText, toShoppingItems, translateRecipe, type Nutrition, type Recipe } from '@myrecipes/shared'
-import { api, useAction, useRecipes, useShownRecipe, useUser } from '../api.ts'
+import { api, notifyUndo, useAction, useRecipes, useShownRecipe, useUser } from '../api.ts'
 import { notify } from '../notifications.tsx'
+import { CookingMode } from '../CookingMode.tsx'
 import { PlanDialog } from '../PlanDialog.tsx'
 import { RecipeImage } from '../RecipeImage.tsx'
-import { ConfirmButton, ErrorText, isYouTube, NumberInput, Pending, useFormat } from '../ui.tsx'
+import { ConfirmButton, ErrorText, isYouTube, NumberInput, Pending, Scaled, useFormat } from '../ui.tsx'
 
 export function RecipePage() {
   const { id } = useParams()
@@ -32,6 +33,7 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
   const action = useAction()
   const [input, setInput] = useState<number | null>(recipe.servings)
   const [planning, setPlanning] = useState(false)
+  const [cooking, setCooking] = useState(false)
 
   const servings = input && input > 0 && input <= 1000 ? input : recipe.servings
   const factor = servings / recipe.servings
@@ -46,7 +48,16 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
     if (ok) notify(t('recipe.addedToShopping'))
   }
   async function remove() {
-    if (await action.run(() => api('DELETE', `/recipes/${recipe.id}`), 'recipes', 'plan')) navigate('/recipes')
+    const { id } = recipe
+    if (!(await action.run(() => api('DELETE', `/recipes/${id}`), 'recipes', 'plan'))) return
+    navigate('/recipes')
+    notifyUndo(t('recipe.deleted'), () => api('POST', `/recipes/${id}/restore`), 'recipes', 'plan')
+  }
+  const toggleFavourite = () =>
+    action.run(() => api('PUT', `/recipes/${recipe.id}/favourite`, { favourite: !recipe.favourite }), 'recipes')
+  async function markCooked() {
+    const cooked = await action.run(() => api<{ id: string }>('POST', `/recipes/${recipe.id}/cooked`), 'recipes')
+    if (cooked) notifyUndo(t('recipe.cookedNow'), () => api('DELETE', `/cooked/${cooked.id}`), 'recipes')
   }
 
   return (
@@ -62,6 +73,7 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
             ...(recipe.minutes === null ? [] : [t('recipe.minutesValue', { value: format.number(recipe.minutes) })]),
             ...(recipe.ownerId === user.id ? [] : [recipe.ownerName]),
             ...(recipe.shared ? [t('recipe.sharedLabel')] : []),
+            ...(recipe.lastCooked ? [t('recipe.lastCooked', { when: format.ago(recipe.lastCooked) })] : []),
           ].join(' · ')}
         </p>
         {translated && original.language && (
@@ -87,6 +99,8 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
       <div className="row">
         <button className="primary" disabled={action.busy} onClick={addToShopping}>{t('recipe.toShopping')}</button>
         <button onClick={() => setPlanning(true)}>{t('recipe.toPlan')}</button>
+        <button aria-pressed={recipe.favourite} disabled={action.busy} onClick={toggleFavourite}>{t('recipe.favourite')}</button>
+        <button disabled={action.busy} onClick={markCooked}>{t('recipe.markCooked')}</button>
         {recipe.ownerId === user.id && (
           <>
             <Link className="button" to={`/recipes/${recipe.id}/edit`}>{t('common.edit')}</Link>
@@ -124,7 +138,10 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
           ))}
         </section>
         <section className="panel stack-s">
-          <h2>{t('recipe.steps')}</h2>
+          <div className="row between">
+            <h2>{t('recipe.steps')}</h2>
+            {recipe.steps.length > 0 && <button className="primary" onClick={() => setCooking(true)}>{t('recipe.cook')}</button>}
+          </div>
           {recipe.steps.length
             ? <ol className="steps">{recipe.steps.map((s, i) => <li key={i}><Scaled text={s} factor={factor} /></li>)}</ol>
             : <p className="muted">{t('recipe.noSteps')}</p>}
@@ -132,13 +149,12 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
       </div>
       {adjustedText && <p className="small muted">{t('recipe.scaledHint')}</p>}
       {planning && <PlanDialog recipeId={recipe.id} onClose={() => setPlanning(false)} />}
+      {cooking && (
+        <CookingMode recipe={recipe} servings={servings} onClose={() => setCooking(false)}
+          onCooked={() => { setCooking(false); void markCooked() }} />
+      )}
     </article>
   )
-}
-
-/** Text with its metric amounts adjusted for the chosen portions. Changed amounts are bold. */
-function Scaled({ text, factor }: { text: string; factor: number }) {
-  return <>{scaleText(text, factor).map((p, i) => (p.scaled ? <strong key={i}>{p.text}</strong> : p.text))}</>
 }
 
 /** `servings` is how many portions the recipe makes, and `shown` is how many to total up. */

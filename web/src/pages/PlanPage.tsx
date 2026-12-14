@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import {
   addDays, MEALS, recipeNutrition, toShoppingItems, type Meal, type PlanEntry, type Recipe,
 } from '@myrecipes/shared'
-import { api, useAction, usePlan, useRecipes, useShownRecipe, useUser } from '../api.ts'
+import { api, notifyUndo, useAction, usePlan, useRecipes, useShownRecipe, useUser } from '../api.ts'
 import { dismissAll, notify } from '../notifications.tsx'
 import { PlanDialog, today } from '../PlanDialog.tsx'
 import { ConfirmButton, ErrorText, Field, FitText, NumberInput, Pending, Toggles, useFormat } from '../ui.tsx'
@@ -130,6 +130,11 @@ function Entry({ entry, recipe }: Planned) {
   const n = recipeNutrition(recipe.ingredients)
   const changed = servings !== null && servings > 0 && servings !== entry.servings
   const save = () => action.run(() => api('PATCH', `/plan/${entry.id}`, { servings }), 'plan')
+  async function remove() {
+    if (!(await action.run(() => api('DELETE', `/plan/${entry.id}`), 'plan'))) return
+    const { date, meal, recipeId, servings: saved } = entry
+    notifyUndo(t('plan.removed', { name: recipe.title }), () => api('POST', '/plan', { date, meal, recipeId, servings: saved }), 'plan')
+  }
   return (
     <div>
       <div className="row">
@@ -142,7 +147,7 @@ function Entry({ entry, recipe }: Planned) {
         </div>
         {changed && <button disabled={action.busy} onClick={save}>{t('common.save')}</button>}
         <button className="danger icon" aria-label={t('common.removeItem', { name: recipe.title })} disabled={action.busy}
-          onClick={() => action.run(() => api('DELETE', `/plan/${entry.id}`), 'plan')}>×</button>
+          onClick={remove}>×</button>
       </div>
       <ErrorText code={action.error} />
     </div>

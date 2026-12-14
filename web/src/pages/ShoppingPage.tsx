@@ -1,8 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { parseIngredient, type ShoppingItem } from '@myrecipes/shared'
-import { api, useAction, useHousehold, useShopping } from '../api.ts'
-import { ConfirmButton, ErrorText, Pending, useFormat } from '../ui.tsx'
+import { api, notifyUndo, useAction, useHousehold, useShopping } from '../api.ts'
+import { ErrorText, Pending, useFormat } from '../ui.tsx'
+
+/** A removed item as the server returns it, so it can be put back. */
+type Removed = Pick<ShoppingItem, 'name' | 'amount' | 'unit' | 'checked'> & { createdAt: string }
 
 export function ShoppingPage() {
   const { t } = useTranslation()
@@ -22,6 +25,13 @@ export function ShoppingPage() {
   }
   const toggle = (item: ShoppingItem) =>
     action.run(() => api('PATCH', `/shopping/${item.id}`, { checked: !item.checked }), 'shopping')
+  // Removing asks no question: the notification has an Undo, which puts the items back as they were.
+  async function remove(path: string, text: (count: number) => string) {
+    const result = await action.run(() => api<{ removed: Removed[] }>('DELETE', path), 'shopping')
+    if (!result?.removed.length) return
+    const items = result.removed
+    notifyUndo(text(items.length), () => api('POST', '/shopping/restore', { items }), 'shopping')
+  }
   const allChecked = !!list.data?.length && list.data.every((i) => i.checked)
   const someChecked = !!list.data?.some((i) => i.checked)
 
@@ -48,8 +58,8 @@ export function ShoppingPage() {
             </label>
             {/* At the top, next to "tick all", so a long list doesn't have to be scrolled to the end. */}
             {someChecked && (
-              <ConfirmButton label={t('shopping.clear')} question={t('shopping.clearQuestion')} disabled={action.busy}
-                action={() => void action.run(() => api('DELETE', '/shopping/checked'), 'shopping')} />
+              <button className="danger" disabled={action.busy}
+                onClick={() => remove('/shopping/checked', (count) => t('shopping.removedChecked', { count }))}>{t('shopping.clear')}</button>
             )}
           </li>
           {list.data.map((item) => (
@@ -61,7 +71,7 @@ export function ShoppingPage() {
                 </span>
               </label>
               <button className="danger icon" aria-label={t('common.removeItem', { name: item.name })} disabled={action.busy}
-                onClick={() => action.run(() => api('DELETE', `/shopping/${item.id}`), 'shopping')}>×</button>
+                onClick={() => remove(`/shopping/${item.id}`, () => t('shopping.removed', { name: item.name }))}>×</button>
             </li>
           ))}
         </ul>

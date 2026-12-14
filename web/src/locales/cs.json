@@ -2,7 +2,7 @@
   "common": {
     "loading": "Načítání…", "close": "Zavřít", "cancel": "Zrušit", "save": "Uložit", "saved": "Uloženo.", "add": "Přidat",
     "edit": "Upravit", "delete": "Smazat", "back": "Zpět", "removeItem": "Odebrat: {{name}}",
-    "chipHint": "Napište a stiskněte Enter",
+    "chipHint": "Napište a stiskněte Enter", "undo": "Vrátit zpět",
     "offlineBanner": "Jste offline. Můžete si prohlížet data uložená v tomto zařízení, ale nemůžete nic měnit.",
     "updateReady": "Je k dispozici nová verze. Před aktualizací si uložte práci.", "update": "Aktualizovat"
   },
@@ -28,12 +28,14 @@
     "hidden_many": "{{count}} receptu je skryto kvůli hledání nebo filtrům.",
     "hidden_other": "{{count}} receptů je skrytých kvůli hledání nebo filtrům."
   },
-  "autoTags": { "keto": "keto" },
+  "autoTags": { "keto": "keto", "quick": "rychlé", "highProtein": "hodně bílkovin", "lowCalorie": "nízkokalorické" },
   "search": {
     "text": "Hledat v názvech, ingrediencích, štítcích a postupu", "suitableFor": "Vhodné pro", "filters": "Filtry", "any": "Vše", "maxKcal": "Max. kcal na porci",
     "maxMinutes": "Max. počet minut", "owner": "Čí recepty",
     "owners": { "all": "Všechny", "mine": "Moje", "household": "Sdílené s domácností" },
-    "tags": "Má všechny tyto štítky", "quickTags": "Štítky", "include": "Obsahuje tyto ingredience", "exclude": "Neobsahuje",
+    "tags": "Má všechny tyto štítky", "quickTags": "Štítky", "favourites": "★ Oblíbené", "sort": "Řadit podle",
+    "sorts": { "name": "Název", "notCookedLately": "Dlouho nevařené", "recentlyCooked": "Naposledy vařené", "newest": "Naposledy změněné" },
+    "include": "Obsahuje tyto ingredience", "exclude": "Neobsahuje",
     "excludeHint": "Porovnávají se jen názvy ingrediencí. Pokud máte alergii, vždy zkontrolujte celý recept.",
     "pantry": "Mám doma",
     "pantryHint": "Nejdříve se zobrazí recepty, pro které máte nejvíce ingrediencí. Ingredience, které se nepočítají do kalorií, například voda nebo sůl, se neberou v úvahu.",
@@ -44,7 +46,9 @@
     "minutesValue": "{{value}} min", "ingredients": "Ingredience", "steps": "Postup", "noSteps": "Postup není vyplněný.",
     "openSource": "Původní recept", "openVideo": "Video na YouTube", "sharedLabel": "Sdílený", "toShopping": "Přidat na nákupní seznam", "toPlan": "Přidat do plánu",
     "addedToShopping": "Přidáno na nákupní seznam.", "addedToPlan": "Přidáno do jídelníčku.",
-    "deleteQuestion": "Smazat tento recept? Zmizí také z jídelníčků. Tuto akci nelze vrátit zpět.",
+    "deleteQuestion": "Smazat tento recept? Zmizí také z jídelníčků.", "deleted": "Recept byl smazán.",
+    "favourite": "★ Oblíbený", "markCooked": "Uvařeno", "cookedNow": "Označeno jako uvařené.", "lastCooked": "Naposledy uvařeno {{when}}",
+    "cook": "Začít vařit",
     "scaledHint": "Tučně zvýrazněná množství jsou přepočítaná na zvolený počet porcí.",
     "translatedFrom": "Přeloženo z jazyka: {{language}}.", "original": "Původní znění, jazyk: {{language}}.",
     "showOriginal": "Zobrazit původní znění", "showTranslation": "Zobrazit překlad",
@@ -120,10 +124,15 @@
     "fats": "Oleje a tuky", "sweets": "Sladkosti a cukr", "spices": "Koření a bylinky", "sauces": "Omáčky a dochucovadla",
     "drinks": "Nápoje", "other": "Ostatní"
   },
+  "cook": {
+    "step": "Krok {{n}} z {{count}}", "previous": "Předchozí", "next": "Další", "forStep": "V tomto kroku",
+    "done": "Hotovo, uvařeno", "awake": "Během vaření obrazovka nezhasne."
+  },
   "plan": {
+    "removed": "Odebráno z plánu: {{name}}",
     "title": "Jídelníček", "previous": "Předchozí týden", "next": "Další týden", "today": "dnes", "target": "Kalorie na den (kcal)",
     "meals": "Naplánovat tato jídla", "generate": "Vytvořit plán na tento týden",
-    "generateHint": "Plánovač vybere recepty a velikost porcí tak, aby se co nejvíce přiblížil vašim denním kaloriím. Použije jen recepty s úplnými kaloriemi, které jsou označené jako vhodné pro dané jídlo. Pokud máte receptů málo, nemusí se do cíle trefit.",
+    "generateHint": "Plánovač vybere recepty a velikost porcí tak, aby se co nejvíce přiblížil vašim denním kaloriím. Použije jen recepty s úplnými kaloriemi, které jsou označené jako vhodné pro dané jídlo, a dává přednost vašim oblíbeným. Pokud máte receptů málo, nemusí se do cíle trefit.",
     "replaceQuestion": "Nahradí se vše, co je naplánované na všech sedm dní tohoto týdne, včetně ručně přidaných jídel.",
     "emptyMeals": "Nenašly se žádné vhodné recepty s úplnými kaloriemi pro: {{meals}}.",
     "incomplete": "Některé recepty mají neúplné kalorie, takže skutečný součet může být vyšší.",
@@ -136,7 +145,8 @@
     "title": "Nákupní seznam", "sharedWith": "Sdíleno s domácností: {{name}}", "add": "Přidat položku", "placeholder": "Například: 2 l mléka",
     "empty": "Nákupní seznam je prázdný.", "clear": "Odebrat zaškrtnuté položky",
     "all": "Všechny položky",
-    "clearQuestion": "Odebrat ze seznamu všechny zaškrtnuté položky?"
+    "removed": "Odebráno: {{name}}", "removedChecked_one": "Odebrána {{count}} zaškrtnutá položka.", "removedChecked_few": "Odebrány {{count}} zaškrtnuté položky.",
+    "removedChecked_many": "Odebráno {{count}} zaškrtnuté položky.", "removedChecked_other": "Odebráno {{count}} zaškrtnutých položek."
   },
   "settings": {
     "title": "Nastavení", "language": "Jazyk", "theme": "Vzhled",

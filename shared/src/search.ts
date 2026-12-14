@@ -13,10 +13,32 @@ export interface RecipeFilter {
   maxKcal: number | null
   maxMinutes: number | null
   owner: 'all' | 'mine' | 'household'
+  /** Only the signed-in person's favourites. */
+  favourites: boolean
 }
 export const EMPTY_FILTER: RecipeFilter = {
   text: '', category: '', meals: [], tags: [], include: [], exclude: [],
-  maxKcal: null, maxMinutes: null, owner: 'all',
+  maxKcal: null, maxMinutes: null, owner: 'all', favourites: false,
+}
+
+export const RECIPE_SORTS = ['name', 'notCookedLately', 'recentlyCooked', 'newest'] as const
+export type RecipeSort = (typeof RECIPE_SORTS)[number]
+
+/**
+ * `notCookedLately` starts with recipes never cooked, then those cooked longest ago, so it suggests
+ * what to make next. `recentlyCooked` lists cooked recipes newest first, then the rest. `newest`
+ * means the most recently changed. Ties, and `name`, go by title.
+ */
+export function sortRecipes<R extends Pick<Recipe, 'title' | 'lastCooked' | 'updatedAt'>>(recipes: R[], sort: RecipeSort): R[] {
+  const time = (value: string | null) => (value == null ? null : Date.parse(value) || 0)
+  const byTitle = (a: R, b: R) => a.title.localeCompare(b.title)
+  const compare: Record<RecipeSort, (a: R, b: R) => number> = {
+    name: () => 0,
+    notCookedLately: (a, b) => (time(a.lastCooked) ?? -Infinity) - (time(b.lastCooked) ?? -Infinity) || 0,
+    recentlyCooked: (a, b) => (time(b.lastCooked) ?? -Infinity) - (time(a.lastCooked) ?? -Infinity) || 0,
+    newest: (a, b) => (time(b.updatedAt) ?? 0) - (time(a.updatedAt) ?? 0),
+  }
+  return [...recipes].sort((a, b) => compare[sort](a, b) || byTitle(a, b))
 }
 
 /** `labels` adds translated words, such as the category name, to the text search. */
@@ -29,6 +51,7 @@ export function filterRecipes(
     if (f.meals.length && !f.meals.some((m) => r.meals.includes(m))) return false
     if (f.owner === 'mine' && r.ownerId !== userId) return false
     if (f.owner === 'household' && !r.shared) return false
+    if (f.favourites && !r.favourite) return false
     const tags = r.tags.map(normalize)
     if (!f.tags.every((t) => tags.includes(normalize(t)))) return false
     const has = (query: string) => r.ingredients.some((i) => nameMatches(i.name, query))

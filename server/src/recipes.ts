@@ -40,9 +40,17 @@ const FOOD = (f: string) => `'id', ${f}.id, 'name', ${f}.name, 'basis', ${f}.bas
   'protein', ${f}.protein, 'carbs', ${f}.carbs, 'fat', ${f}.fat, 'density', ${f}.density,
   'pieceGrams', ${f}.piece_grams, 'source', ${f}.source, 'sourceId', ${f}.source_id, 'category', ${f}.category`
 
-/** SQL for the recipes user $1 can see: their own, plus those shared with their current household. */
-export const VISIBLE = `(r.owner_id = $1 or r.household_id =
-  (select household_id from household_members where user_id = $1))`
+/**
+ * SQL for the recipes user $1 can see: their own, plus those shared with their current household.
+ * Deleted recipes, kept for a day so the deletion can be undone, are left out.
+ */
+export const VISIBLE = `(r.deleted_at is null and (r.owner_id = $1 or r.household_id =
+  (select household_id from household_members where user_id = $1)))`
+
+/** How long a deleted recipe can still be restored. */
+const RESTORABLE = `interval '1 day'`
+/** Removes deleted recipes for good once they can no longer be restored. */
+const purgeDeleted = (db: Db) => db.query(`delete from recipes where deleted_at < now() - ${RESTORABLE}`)
 
 export async function visibleRecipes(db: Db, userId: string, id?: string): Promise<Recipe[]> {
   const { rows } = await db.query(
@@ -50,6 +58,8 @@ export async function visibleRecipes(db: Db, userId: string, id?: string): Promi
        r.title, r.category, r.meals, r.tags, r.servings, r.minutes, r.source_url as "sourceUrl", r.steps,
        r.updated_at as "updatedAt", r.language,
        (select version from recipe_images m where m.recipe_id = r.id) as image,
+       exists (select 1 from recipe_favourites v where v.user_id = $1 and v.recipe_id = r.id) as favourite,
+       (select max(c.cooked_at) from recipe_cooked c where c.user_id = $1 and c.recipe_id = r.id) as "lastCooked",
        coalesce((
          select json_agg(json_build_object(
            'name', i.name, 'amount', i.amount, 'unit', i.unit, 'note', i.note, 'foodId', i.food_id,
@@ -87,7 +97,7 @@ export async function saveRecipe(userId: string, input: RecipeInput, id: string 
       ? await db.query(
         `update recipes set household_id = $2, title = $3, category = $4, meals = $5, tags = $6, servings = $7,
            minutes = $8, source_url = $9, steps = $10, updated_at = now()
-         where owner_id = $1 and id = $11 returning id`, [...values, id])
+         where owner_id = $1 and id = $11 and deleted_at is null returning id`, [...values, id])
       : await db.query(
         `insert into recipes (owner_id, household_id, title, category, meals, tags, servings, minutes, source_url, steps)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id`, values)
@@ -135,8 +145,39 @@ export function recipeRoutes(app: FastifyInstance) {
   app.get('/api/recipes', (req) => visibleRecipes(pool, req.user.id))
   app.post('/api/recipes', (req) => saveRecipe(req.user.id, parse(recipeInput, req.body), null))
   app.put('/api/recipes/:id', (req) => saveRecipe(req.user.id, parse(recipeInput, req.body), idFrom(req.params)))
+  // Hides the recipe for a day, so the deletion can be undone, then removes it for good.
   app.delete('/api/recipes/:id', async (req) => {
-    mustAffect(await pool.query('delete from recipes where owner_id = $1 and id = $2', [req.user.id, idFrom(req.params)]))
+    mustAffect(await pool.query('update recipes set deleted_at = now() where owner_id = $1 and id = $2 and deleted_at is null',
+      [req.user.id, idFrom(req.params)]))
+    await purgeDeleted(pool)
+    return { ok: true }
+  })
+  app.post('/api/recipes/:id/restore', async (req) => {
+    mustAffect(await pool.query(
+      `update recipes set deleted_at = null where owner_id = $1 and id = $2 and deleted_at >= now() - ${RESTORABLE}`,
+      [req.user.id, idFrom(req.params)]))
+    return { ok: true }
+  })
+
+  // Favourites and cooking history are each person's own, for any recipe they can see.
+  app.put('/api/recipes/:id/favourite', async (req) => {
+    const id = idFrom(req.params)
+    const { favourite } = parse(z.object({ favourite: z.boolean() }), req.body)
+    await assertVisible(pool, req.user.id, id)
+    await pool.query(favourite
+      ? 'insert into recipe_favourites (user_id, recipe_id) values ($1, $2) on conflict do nothing'
+      : 'delete from recipe_favourites where user_id = $1 and recipe_id = $2', [req.user.id, id])
+    return { ok: true }
+  })
+  app.post('/api/recipes/:id/cooked', async (req) => {
+    const id = idFrom(req.params)
+    await assertVisible(pool, req.user.id, id)
+    const { rows } = await pool.query('insert into recipe_cooked (user_id, recipe_id) values ($1, $2) returning id', [req.user.id, id])
+    return { id: rows[0].id as string }
+  })
+  /** Undoes one "cooked", by the id that marking it returned. */
+  app.delete('/api/cooked/:id', async (req) => {
+    mustAffect(await pool.query('delete from recipe_cooked where user_id = $1 and id = $2', [req.user.id, idFrom(req.params)]))
     return { ok: true }
   })
 
@@ -150,8 +191,15 @@ export function recipeRoutes(app: FastifyInstance) {
     return result.rows[0].food
   })
   app.delete('/api/foods/:id', async (req) => {
+    const id = idFrom(req.params)
     try {
-      mustAffect(await pool.query('delete from foods where user_id = $1 and id = $2', [req.user.id, idFrom(req.params)]))
+      await transaction(async (db) => {
+        // Deleted recipes waiting to be removed for good don't keep the food: they go now instead.
+        await db.query(
+          `delete from recipes r where r.owner_id = $1 and r.deleted_at is not null
+           and exists (select 1 from recipe_ingredients i where i.recipe_id = r.id and i.food_id = $2)`, [req.user.id, id])
+        mustAffect(await db.query('delete from foods where user_id = $1 and id = $2', [req.user.id, id]))
+      })
     } catch (err) {
       // A recipe still uses it (foreign key or restrict violation).
       if (['23503', '23001'].includes((err as { code?: string }).code ?? '')) throw new HttpError(409, 'foodInUse')

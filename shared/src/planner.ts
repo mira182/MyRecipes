@@ -4,6 +4,11 @@ import { recipeNutrition } from './nutrition.ts'
 const SHARE: Record<Meal, number> = { breakfast: 0.25, lunch: 0.35, dinner: 0.3, snack: 0.1 }
 const PORTIONS = [0.5, 1, 1.5, 2, 2.5, 3]
 const ATTEMPTS = 300
+/**
+ * Added to the score of each pick that isn't a favourite, so favourites are chosen more often while
+ * the calories still matter most: about the same as missing the day's target by 3 %.
+ */
+const NOT_FAVOURITE = 0.03
 
 /** Dates are handled as UTC calendar days, so daylight saving can't shift them. */
 export function addDays(date: string, days: number): string {
@@ -23,7 +28,7 @@ type Pick = Omit<PlanEntry, 'id' | 'date'>
 
 /**
  * Builds each day by trying many random combinations and keeping the best one:
- * close to the daily target, sensibly split across meals, and not repetitive.
+ * close to the daily target, sensibly split across meals, not repetitive, and favourites preferred.
  * Recipes with incomplete calories are never used.
  */
 export function generatePlan(recipes: Recipe[], options: PlanOptions): Omit<PlanEntry, 'id'>[] {
@@ -61,6 +66,7 @@ export function generatePlan(recipes: Recipe[], options: PlanOptions): Omit<Plan
         total += kcal
         penalty += (Math.abs(kcal - goal) / options.target) * 0.25
         penalty += (used.get(id) ?? 0) * 0.01 + (today.has(id) ? 0.1 : 0)
+        if (!choice.recipe.favourite) penalty += NOT_FAVOURITE
         today.add(id)
         return { meal: slot.meal, recipeId: id, servings }
       })

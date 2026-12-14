@@ -18,6 +18,14 @@ const shoppingInput = z.object({
   items: z.array(z.object({ name: z.string().trim().min(1).max(200), amount, unit: z.enum(UNITS).nullable() })
     .refine((i) => (i.amount === null) === (i.unit === null))).min(1).max(500),
 })
+/** The columns of a removed shopping item that restoring it needs. */
+const REMOVED = 'name, amount, unit, checked, created_at as "createdAt"'
+const restoreInput = z.object({
+  items: z.array(z.object({
+    name: z.string().trim().min(1).max(200), amount, unit: z.enum(UNITS).nullable(), checked: z.boolean(),
+    createdAt: z.iso.datetime({ offset: true }),
+  }).refine((i) => (i.amount === null) === (i.unit === null))).min(1).max(2000),
+})
 
 const addEntry = (db: Db, userId: string, e: z.infer<typeof entryInput>) => db.query(
   'insert into plan_entries (user_id, date, meal, recipe_id, servings) values ($1, $2, $3, $4, $5)',
@@ -127,15 +135,32 @@ export function planningRoutes(app: FastifyInstance) {
     return { ok: true }
   })
 
+  // Both return the removed items, which /shopping/restore can put back to undo it.
   app.delete('/api/shopping/checked', async (req) => {
     const owner = await listOwner(pool, req.user.id)
-    await pool.query(`delete from shopping_items where ${owner.where} and checked`, [owner.id])
-    return { ok: true }
+    const { rows } = await pool.query(`delete from shopping_items where ${owner.where} and checked returning ${REMOVED}`, [owner.id])
+    return { ok: true, removed: rows }
   })
 
   app.delete('/api/shopping/:id', async (req) => {
     const owner = await listOwner(pool, req.user.id)
-    mustAffect(await pool.query(`delete from shopping_items where ${owner.where} and id = $2`, [owner.id, idFrom(req.params)]))
+    const result = await pool.query(`delete from shopping_items where ${owner.where} and id = $2 returning ${REMOVED}`,
+      [owner.id, idFrom(req.params)])
+    mustAffect(result)
+    return { ok: true, removed: result.rows }
+  })
+
+  /** Puts removed items back as they were, ticked or not and in their old place, without combining them. */
+  app.post('/api/shopping/restore', async (req) => {
+    const { items } = parse(restoreInput, req.body)
+    const owner = await listOwner(pool, req.user.id)
+    await transaction(async (db) => {
+      for (const i of items) {
+        await db.query(
+          `insert into shopping_items (${owner.column}, name, amount, unit, checked, created_at) values ($1, $2, $3, $4, $5, $6)`,
+          [owner.id, i.name, i.amount, i.unit, i.checked, i.createdAt])
+      }
+    })
     return { ok: true }
   })
 }

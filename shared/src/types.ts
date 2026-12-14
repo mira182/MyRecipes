@@ -84,6 +84,10 @@ export interface Recipe extends RecipeBase {
   /** The current image version, or null if there's no image. */
   image: string | null
   updatedAt: string
+  /** Whether the signed-in person marked it as a favourite. Each person has their own. */
+  favourite: boolean
+  /** When the signed-in person last marked it as cooked, or null if never. */
+  lastCooked: string | null
   ingredients: Ingredient[]
 }
 

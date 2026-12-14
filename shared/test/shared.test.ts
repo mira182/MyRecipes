@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   addDays, autoTags, bySection, categoryFromOpenFoodFacts, categoryFromUsda, convertText, displayAmount, EMPTY_FILTER, filterRecipes,
   generatePlan, guessFoodCategory, inCalorieFreeList, isValidBarcode, parseIngredient, parseNumber,
-  rankByPantry, recipeNutrition, sameWord, scaleAmount, scaleText, tagsByLastUse, withAutoTags, type Food, type Ingredient, type Recipe,
+  rankByPantry, recipeNutrition, sameWord, scaleAmount, scaleText, sortRecipes, stepIngredients, tagsByLastUse, withAutoTags, type Food, type Ingredient, type Recipe,
 } from '../src/index.ts'
 
 const food = (over: Partial<Food> = {}): Food => ({
@@ -260,6 +260,13 @@ describe('planner', () => {
     const bad = recipe({ ingredients: [ing(), ing({ food: null })] })
     expect(generatePlan([bad], { from: '2026-12-01', days: 1, target: 2000, meals: ['lunch'] })).toEqual([])
   })
+  it('prefers favourites when the calories allow', () => {
+    const pair = [sized('plain', 600, ['lunch']), { ...sized('liked', 600, ['lunch']), favourite: true }]
+    const plan = generatePlan(pair, { from: '2026-12-01', days: 14, target: 600, meals: ['lunch'], random })
+    const count = (id: string) => plan.filter((e) => e.recipeId === id).length
+    expect(count('liked')).toBeGreaterThan(count('plain'))
+    expect(count('plain')).toBeGreaterThan(0) // Still some variety.
+  })
   it('crosses year boundaries', () => expect(addDays('2026-12-31', 1)).toBe('2027-01-01'))
 })
 
@@ -286,11 +293,29 @@ describe('automatic tags', () => {
     expect(keto({ ingredients: [ing(), ing({ name: 'lemon', food: null })] })).toBe(false)
     expect(keto({ ingredients: [ing(), ing({ name: 'salt', food: null, ignoreCalories: true })] })).toBe(true)
   })
+  it('tag quick, high-protein and low-calorie recipes', () => {
+    // The test recipe: 20 minutes, 100 kcal with 10 g of protein (40 % of the calories) and 5 g of carbs.
+    const tags = (over: Partial<Recipe> = {}) => autoTags(recipe(over))
+    expect(tags()).toEqual(['keto', 'quick', 'highProtein', 'lowCalorie'])
+    expect(tags({ minutes: 31, ingredients: [ing({ amount: 1000, food: food({ protein: 4, carbs: 50 }) })] })).toEqual([])
+    expect(tags({ minutes: 30 })).toContain('quick')
+    expect(tags({ minutes: null })).not.toContain('quick')
+    expect(tags({ ingredients: [ing({ food: food({ protein: 5 }) })] })).toContain('highProtein')
+    expect(tags({ ingredients: [ing({ food: food({ protein: 4.9 }) })] })).not.toContain('highProtein')
+    expect(tags({ ingredients: [ing({ food: food({ protein: null }) })] })).not.toContain('highProtein')
+    expect(tags({ ingredients: [ing({ amount: 800 })], servings: 2 })).toContain('lowCalorie')
+    expect(tags({ ingredients: [ing({ amount: 801 })], servings: 2 })).not.toContain('lowCalorie')
+  })
+  it('need some counted calories for the nutrition tags', () => {
+    expect(autoTags(recipe({ ingredients: [ing({ name: 'water', food: null, ignoreCalories: true })] }))).toEqual(['quick'])
+  })
   it('add their labels before the recipe tags, without repeating one', () => {
-    expect(withAutoTags(recipe({ tags: ['quick'] }), (t) => t.toUpperCase()).tags).toEqual(['KETO', 'quick'])
-    expect(withAutoTags(recipe({ tags: ['Keto'] })).tags).toEqual(['Keto'])
-    const sweet = recipe({ tags: ['quick'], ingredients: [ing({ amount: 1000 })] })
-    expect(withAutoTags(sweet)).toBe(sweet)
+    expect(withAutoTags(recipe({ tags: ['quick'] }), (t) => t.toUpperCase()).tags)
+      .toEqual(['KETO', 'HIGHPROTEIN', 'LOWCALORIE', 'quick'])
+    const light = recipe({ tags: ['Keto'], minutes: null, ingredients: [ing({ food: food({ protein: 1 }) })] })
+    expect(withAutoTags(light).tags).toEqual(['lowCalorie', 'Keto'])
+    const plain = recipe({ minutes: null, ingredients: [ing({ amount: 1000, food: food({ protein: 1 }) })] })
+    expect(withAutoTags(plain)).toBe(plain)
   })
   it('can be searched for like any other tag', () => {
     const list = [recipe({ id: 'low' }), recipe({ id: 'high', ingredients: [ing({ amount: 1000 })] })].map((r) => withAutoTags(r))
@@ -309,5 +334,31 @@ describe('tagsByLastUse', () => {
   })
   it('puts recently searched tags first, leaving out those no recipe has', () => {
     expect(tagsByLastUse(list, ['Soup', 'gone', 'asian'])).toEqual(['soup', 'asian', 'cake', 'quick'])
+  })
+})
+
+describe('favourites and cooking', () => {
+  const list = [
+    recipe({ id: 'b', title: 'Beans', lastCooked: '2026-12-01T18:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }),
+    recipe({ id: 'a', title: 'Apples', lastCooked: null, updatedAt: '2026-03-01T00:00:00Z', favourite: true }),
+    recipe({ id: 'c', title: 'Curry', lastCooked: '2026-12-10T18:00:00Z', updatedAt: '2026-02-01T00:00:00Z' }),
+    recipe({ id: 'd', title: 'Dal', lastCooked: null, updatedAt: '2026-02-01T00:00:00Z' }),
+  ]
+  const ids = (sort: Parameters<typeof sortRecipes>[1]) => sortRecipes(list, sort).map((r) => r.id)
+  it('sorts by name, by when last cooked and by the latest change', () => {
+    expect(ids('name')).toEqual(['a', 'b', 'c', 'd'])
+    expect(ids('notCookedLately')).toEqual(['a', 'd', 'b', 'c'])
+    expect(ids('recentlyCooked')).toEqual(['c', 'b', 'a', 'd'])
+    expect(ids('newest')).toEqual(['a', 'c', 'd', 'b'])
+  })
+  it('filters by favourites', () => {
+    expect(filterRecipes(list, { ...EMPTY_FILTER, favourites: true }, 'me').map((r) => r.id)).toEqual(['a'])
+  })
+  it('finds the ingredients a step mentions', () => {
+    const ingredients = [{ name: 'kuřecí prsa' }, { name: 'olivový olej' }, { name: 'salt and pepper' }, { name: 'rice' }]
+    const names = (step: string) => stepIngredients(step, ingredients).map((i) => i.name)
+    expect(names('Prsa osolte a opečte na oleji.')).toEqual(['kuřecí prsa', 'olivový olej'])
+    expect(names('Season with pepper and serve with rice.')).toEqual(['salt and pepper', 'rice'])
+    expect(names('Stir and cook for 5 minutes.')).toEqual([])
   })
 })

@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import {
-  CATEGORIES, EMPTY_FILTER, filterRecipes, MEALS, normalize, rankByPantry, recipeNutrition, tagsByLastUse,
-  type Recipe, type RecipeFilter,
+  CATEGORIES, EMPTY_FILTER, filterRecipes, MEALS, normalize, rankByPantry, RECIPE_SORTS, recipeNutrition, sortRecipes,
+  tagsByLastUse, type Recipe, type RecipeFilter, type RecipeSort,
 } from '@myrecipes/shared'
 import { useHousehold, useRecipes, useShownRecipe, useUser } from '../api.ts'
 import { RecipeImage } from '../RecipeImage.tsx'
@@ -14,7 +14,8 @@ import { ChipInput, Field, isYouTube, NumberInput, Pending, useFormat } from '..
 const QUICK_TAGS = 12
 
 // Kept while the app is open, so the search is still there after viewing a recipe.
-const remembered: { filter: RecipeFilter; pantry: string[]; open: boolean } = { filter: EMPTY_FILTER, pantry: [], open: false }
+const remembered: { filter: RecipeFilter; pantry: string[]; open: boolean; sort: RecipeSort } =
+  { filter: EMPTY_FILTER, pantry: [], open: false, sort: 'name' }
 
 export function RecipesPage() {
   const { t, i18n } = useTranslation()
@@ -25,7 +26,8 @@ export function RecipesPage() {
   const [filter, setFilter] = useState(remembered.filter)
   const [pantry, setPantry] = useState(remembered.pantry)
   const [open, setOpen] = useState(remembered.open)
-  Object.assign(remembered, { filter, pantry, open })
+  const [sort, setSort] = useState(remembered.sort)
+  Object.assign(remembered, { filter, pantry, open, sort })
   const set = (change: Partial<RecipeFilter>) => setFilter((f) => ({ ...f, ...change }))
 
   const originals = recipes.data ?? []
@@ -38,22 +40,24 @@ export function RecipesPage() {
   const quickTags = useMemo(() => tags.slice(0, QUICK_TAGS), [recipes.data, i18n.language])
   const chosen = new Set(filter.tags.map(normalize))
   const tagButtons = [...quickTags, ...filter.tags.filter((tag) => !quickTags.some((q) => normalize(q) === normalize(tag)))]
+  // The Favourites button shows once there's a favourite, or while it's on.
+  const hasFavourites = filter.favourites || all.some((r) => r.favourite)
   const toggleTag = (tag: string) => {
     if (chosen.has(normalize(tag))) return set({ tags: filter.tags.filter((x) => normalize(x) !== normalize(tag)) })
     rememberTags([tag])
     set({ tags: [...filter.tags, tag] })
   }
-  const found = filterRecipes(all, filter, user.id, (r) => {
+  const found = sortRecipes(filterRecipes(all, filter, user.id, (r) => {
     const o = original.get(r.id)!
     const words = o === r ? [] : [o.title, ...o.tags, ...o.steps, ...o.ingredients.map((i) => `${i.name} ${i.note}`)]
     return [t(`categories.${r.category}`), ...r.meals.map((m) => t(`meals.${m}`)), ...words].join(' ')
-  })
+  }), sort)
   const results = pantry.length ? rankByPantry(found, pantry) : found.map((recipe) => ({ recipe, have: 0, needed: 0 }))
 
-  // Shows a dot on the Filters button. Text, meals, tags and the sauces button aren't included, as they're always visible.
+  // Shows a dot on the Filters button. Text, meals, tags, favourites and the sauces button aren't included, as they're always visible.
   const sauces = filter.category === 'sauce'
-  const { text: _, meals: _meals, tags: _tags, ...details } = { ...filter, category: sauces ? '' : filter.category }
-  const { text: __, meals: __meals, tags: __tags, ...emptyDetails } = EMPTY_FILTER
+  const { text: _, meals: _meals, tags: _tags, favourites: _favourites, ...details } = { ...filter, category: sauces ? '' : filter.category }
+  const { text: __, meals: __meals, tags: __tags, favourites: __favourites, ...emptyDetails } = EMPTY_FILTER
   const detailed = pantry.length > 0 || JSON.stringify(details) !== JSON.stringify(emptyDetails)
 
   return (
@@ -85,10 +89,13 @@ export function RecipesPage() {
         {/* A shortcut for the sauces category, the same as choosing it under Filters. */}
         <button aria-pressed={sauces} onClick={() => set({ category: sauces ? '' : 'sauce' })}>{t('categories.sauce')}</button>
       </div>
-      {tagButtons.length > 0 && (
+      {(tagButtons.length > 0 || hasFavourites) && (
         // The same tags as under Filters: a recipe has to have all the chosen ones.
         <div className="row quick-tags" role="group" aria-labelledby="quick-tags">
           <strong id="quick-tags">{t('search.quickTags')}</strong>
+          {hasFavourites && (
+            <button aria-pressed={filter.favourites} onClick={() => set({ favourites: !filter.favourites })}>{t('search.favourites')}</button>
+          )}
           {tagButtons.map((tag) => (
             <button key={tag} aria-pressed={chosen.has(normalize(tag))} onClick={() => toggleTag(tag)}>{tag}</button>
           ))}
@@ -131,7 +138,15 @@ export function RecipesPage() {
         <div className="panel stack"><h2>{t('recipes.emptyTitle')}</h2><p>{t('recipes.emptyText')}</p></div>
       ) : (
         <>
-          <p className="muted small" role="status">{t('recipes.count', { count: results.length })}</p>
+          <div className="row between">
+            <p className="muted small" role="status">{t('recipes.count', { count: results.length })}</p>
+            <label className="row small">
+              {t('search.sort')}
+              <select value={sort} onChange={(e) => setSort(e.target.value as RecipeSort)}>
+                {RECIPE_SORTS.map((s) => <option key={s} value={s}>{t(`search.sorts.${s}`)}</option>)}
+              </select>
+            </label>
+          </div>
           {/* The search and filters are kept while the app is open, so say when they hide recipes. */}
           {results.length < all.length && (
             <div className="notice row between">
@@ -171,10 +186,11 @@ function RecipeCard({ recipe, mine, match }: { recipe: Recipe; mine: boolean; ma
         {recipe.minutes !== null && ` · ${t('recipe.minutesValue', { value: format.number(recipe.minutes) })}`}
         {!mine && ` · ${recipe.ownerName}`}
       </span>
-      <h2>{recipe.title}</h2>
+      <h2>{recipe.favourite && <span className="favourite" title={t('recipe.favourite')}>★ </span>}{recipe.title}</h2>
       {recipe.meals.length > 0 && (
         <span className="small muted">{t('search.suitableFor')}: {recipe.meals.map((m) => t(`meals.${m}`)).join(', ')}</span>
       )}
+      {recipe.lastCooked && <span className="small muted">{t('recipe.lastCooked', { when: format.ago(recipe.lastCooked) })}</span>}
       {match && <strong className="small">{match}</strong>}
       {recipe.tags.length > 0 && (
         <span className="row">{recipe.tags.slice(0, 4).map((tag) => <span className="chip" key={tag}>{tag}</span>)}</span>

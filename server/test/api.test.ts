@@ -434,6 +434,80 @@ describe('API', () => {
     expect(plan.every((e: any) => e.meal === 'lunch')).toBe(true)
   })
 
+  it('undoes deleting a recipe for a day, with its plan entries', async () => {
+    const { id } = (await anna.call('POST', '/api/recipes', recipe({ title: 'Undo me', shared: true }))).body
+    const entry = { date: '2026-11-02', meal: 'lunch', recipeId: id, servings: 1 }
+    await anna.call('POST', '/api/plan', entry)
+    const planned = async () => (await anna.call('GET', '/api/plan?from=2026-11-02&to=2026-11-02')).body
+    const seen = async (who: typeof anna) => (await who.call('GET', '/api/recipes')).body.some((r: any) => r.id === id)
+    expect((await ben.call('DELETE', `/api/recipes/${id}`)).status).toBe(404)
+    expect((await anna.call('DELETE', `/api/recipes/${id}`)).status).toBe(200)
+    expect([await seen(anna), await seen(ben)]).toEqual([false, false])
+    expect(await planned()).toEqual([])
+    expect((await anna.call('PUT', `/api/recipes/${id}`, recipe())).status).toBe(404)
+    expect((await anna.call('DELETE', `/api/recipes/${id}`)).status).toBe(404)
+    expect((await anna.call('POST', `/api/recipes/${id}/cooked`)).status).toBe(404)
+    expect((await ben.call('POST', `/api/recipes/${id}/restore`)).status).toBe(404)
+    expect((await anna.call('POST', `/api/recipes/${id}/restore`)).status).toBe(200)
+    expect(await seen(ben)).toBe(true)
+    expect(await planned()).toMatchObject([entry])
+
+    // After a day it can't be restored, and the next deletion removes it for good.
+    await anna.call('DELETE', `/api/recipes/${id}`)
+    await pool.query(`update recipes set deleted_at = now() - interval '2 days' where id = $1`, [id])
+    expect((await anna.call('POST', `/api/recipes/${id}/restore`)).status).toBe(404)
+    const next = (await anna.call('POST', '/api/recipes', recipe({ title: 'Next' }))).body.id
+    await anna.call('DELETE', `/api/recipes/${next}`)
+    expect((await pool.query('select 1 from recipes where id = $1', [id])).rowCount).toBe(0)
+
+    // A food used only by deleted recipes can be deleted. Those recipes then go for good.
+    const spare = (await anna.call('POST', '/api/foods', food({ name: 'Spare' }))).body.id
+    const ingredients = [{ ...recipe().ingredients[0]!, foodId: spare }]
+    const usesIt = (await anna.call('POST', '/api/recipes', recipe({ title: 'Uses spare', ingredients }))).body.id
+    await anna.call('DELETE', `/api/recipes/${usesIt}`)
+    expect((await anna.call('DELETE', `/api/foods/${spare}`)).status).toBe(200)
+    expect((await anna.call('POST', `/api/recipes/${usesIt}/restore`)).status).toBe(404)
+  })
+
+  it('keeps favourites and cooking history for each person', async () => {
+    const mine = async (who: typeof anna) => (await who.call('GET', '/api/recipes')).body.find((r: any) => r.id === recipeId)
+    expect(await mine(ben)).toMatchObject({ favourite: false, lastCooked: null })
+    expect((await ben.call('PUT', `/api/recipes/${recipeId}/favourite`, { favourite: true })).status).toBe(200)
+    expect((await ben.call('PUT', `/api/recipes/${recipeId}/favourite`, { favourite: true })).status).toBe(200)
+    expect((await ben.call('PUT', `/api/recipes/${recipeId}/favourite`, { favourite: 'yes' })).status).toBe(400)
+    expect((await eve.call('PUT', `/api/recipes/${recipeId}/favourite`, { favourite: true })).status).toBe(404)
+    const cooked = (await ben.call('POST', `/api/recipes/${recipeId}/cooked`)).body
+    expect((await eve.call('POST', `/api/recipes/${recipeId}/cooked`)).status).toBe(404)
+    expect(await mine(ben)).toMatchObject({ favourite: true, lastCooked: expect.any(String) })
+    expect(await mine(anna)).toMatchObject({ favourite: false, lastCooked: null })
+    expect((await anna.call('DELETE', `/api/cooked/${cooked.id}`)).status).toBe(404)
+    expect((await ben.call('DELETE', `/api/cooked/${cooked.id}`)).status).toBe(200)
+    await ben.call('PUT', `/api/recipes/${recipeId}/favourite`, { favourite: false })
+    expect(await mine(ben)).toMatchObject({ favourite: false, lastCooked: null })
+  })
+
+  it('puts removed shopping items back as they were', async () => {
+    await anna.call('POST', '/api/shopping', { items: [{ name: 'Undo eggs', amount: 6, unit: 'pc' }, { name: 'Undo tea', amount: null, unit: null }] })
+    const before = (await ben.call('GET', '/api/shopping')).body
+    const eggs = before.find((i: any) => i.name === 'Undo eggs')
+    const tea = before.find((i: any) => i.name === 'Undo tea')
+    await ben.call('PATCH', `/api/shopping/${eggs.id}`, { checked: true })
+    const ticked = (await anna.call('DELETE', '/api/shopping/checked')).body.removed
+    expect(ticked).toMatchObject([{ name: 'Undo eggs', amount: 6, unit: 'pc', checked: true }])
+    expect((await eve.call('DELETE', `/api/shopping/${tea.id}`)).status).toBe(404)
+    const one = (await anna.call('DELETE', `/api/shopping/${tea.id}`)).body.removed
+    expect(one).toMatchObject([{ name: 'Undo tea', amount: null, unit: null, checked: false }])
+    expect((await ben.call('POST', '/api/shopping/restore', { items: [...ticked, ...one] })).status).toBe(200)
+    const after = (await anna.call('GET', '/api/shopping')).body
+    expect(after).toHaveLength(before.length)
+    expect(after.find((i: any) => i.name === 'Undo eggs')).toMatchObject({ amount: 6, unit: 'pc', checked: true })
+    expect(after.find((i: any) => i.name === 'Undo tea')).toMatchObject({ checked: false })
+    expect((await eve.call('GET', '/api/shopping')).body.some((i: any) => i.name.startsWith('Undo'))).toBe(false)
+    const invalid = { items: [{ name: 'X', amount: 1, unit: null, checked: false, createdAt: 'now' }] }
+    expect((await anna.call('POST', '/api/shopping/restore', invalid)).status).toBe(400)
+    for (const i of after.filter((x: any) => x.name.startsWith('Undo'))) await anna.call('DELETE', `/api/shopping/${i.id}`)
+  })
+
   it('stops sharing when the owner leaves, and passes on ownership', async () => {
     await anna.call('POST', '/api/household/leave')
     expect((await ben.call('GET', '/api/recipes')).body).toEqual([])

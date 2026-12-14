@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
+import i18n from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { translateRecipe, withAutoTags, type Food, type Household, type PlanEntry, type Recipe, type ShoppingItem, type User } from '@myrecipes/shared'
+import { notify } from './notifications.tsx'
 
 /** `code` matches a text in the errors section of the locale files. */
 export class ApiError extends Error {
@@ -111,4 +113,17 @@ export function useAction() {
     }
   }
   return { run, busy, error, setError }
+}
+
+/**
+ * Shows `text` with an Undo button that runs `undo`, then refreshes the given data. It runs outside any
+ * page, as the page may be gone by then, and says so in a notification if it fails.
+ */
+export function notifyUndo(text: string, undo: () => Promise<unknown>, ...refresh: Key[]) {
+  notify(text, 'done', {
+    label: i18n.t('common.undo'),
+    run: () => void undo()
+      .then(() => Promise.all(refresh.map((key) => queryClient.invalidateQueries({ queryKey: [key] }))))
+      .catch((err: unknown) => notify(i18n.t(`errors.${errorCode(err)}`), 'notice')),
+  })
 }

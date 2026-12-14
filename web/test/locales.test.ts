@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { AUTO_TAGS, CATEGORIES, FOOD_CATEGORIES, FOOD_SOURCES, LANGUAGE_CODES, MEALS, UNITS } from '@myrecipes/shared'
+import { AUTO_TAGS, CATEGORIES, FOOD_CATEGORIES, FOOD_SOURCES, LANGUAGE_CODES, MEALS, RECIPE_SORTS, UNITS } from '@myrecipes/shared'
 import cs from '../src/locales/cs.json'
 import en from '../src/locales/en.json'
 
@@ -51,6 +51,7 @@ describe('translations', () => {
       ...CATEGORIES.map((c) => `categories.${c}`), ...MEALS.map((m) => `meals.${m}`),
       ...UNITS.map((u) => `units.${u}`), ...FOOD_SOURCES.map((s) => `food.sources.${s}`),
       ...FOOD_CATEGORIES.map((c) => `foodCategories.${c}`), ...Object.keys(AUTO_TAGS).map((tag) => `autoTags.${tag}`),
+      ...RECIPE_SORTS.map((s) => `search.sorts.${s}`),
     ]
     expect(used.length).toBeGreaterThan(80)
     expect([...used, ...errors, ...lists].filter((k) => !keys.has(k))).toEqual([])

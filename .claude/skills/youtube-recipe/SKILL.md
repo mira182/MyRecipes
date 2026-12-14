@@ -106,7 +106,7 @@ Write a JSON file to the scratchpad directory, never in the repository. Ingredie
 Rules:
 - `category` is exactly one of: chicken, beef, pork, fish, otherMeat, vegetarian, vegan, soup, salad, pasta, sideDish, sauce, baking, dessert, drink, other. Use `sauce` for sauces, dips and dressings.
 - `meals` uses breakfast, lunch, dinner and snack (the "Suitable for" filter).
-- `tags`: 2–5 short lower-case words, such as cuisine, method or main ingredient. No category names, and no "keto": the app adds that tag itself from the nutrition.
+- `tags`: 2–5 short lower-case words, such as cuisine, method or main ingredient. No category names, and none of the tags the app adds itself: "keto", "quick", "high protein" and "low calorie" (or their Czech versions).
 - `servings`: the number the video gives. If it gives none, estimate from the amounts and tell the user.
 - `minutes`: total cooking time from the recipe, not the length of the video. Use `null` if you can't tell.
 - `image`: the picture you chose in step 1. `sourceUrl`: the `url` value from step 1.
