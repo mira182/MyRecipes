@@ -38,36 +38,33 @@ export function ShoppingPage() {
       </form>
       <ErrorText code={action.error} />
       {!list.data ? <Pending query={list} /> : list.data.length === 0 ? <p className="panel">{t('shopping.empty')}</p> : (
-        <>
-          <ul className="panel lines">
-            <li className="row">
-              <label className="check grow">
-                <input type="checkbox" checked={allChecked} disabled={action.busy}
-                  ref={(el) => { if (el) el.indeterminate = someChecked && !allChecked }}
-                  onChange={() => action.run(() => api('PATCH', '/shopping', { checked: !allChecked }), 'shopping')} />
-                <span className="muted">{t('shopping.all')}</span>
-              </label>
-            </li>
-            {list.data.map((item) => (
-              <li className="row" key={item.id}>
-                <label className="check grow">
-                  <input type="checkbox" checked={item.checked} disabled={action.busy} onChange={() => toggle(item)} />
-                  <span className={item.checked ? 'done' : ''}>
-                    {item.name} <strong className="num">{format.amount(item.amount, item.unit)}</strong>
-                  </span>
-                </label>
-                <button className="danger icon" aria-label={t('common.removeItem', { name: item.name })} disabled={action.busy}
-                  onClick={() => action.run(() => api('DELETE', `/shopping/${item.id}`), 'shopping')}>×</button>
-              </li>
-            ))}
-          </ul>
-          {someChecked && (
-            <div>
+        <ul className="panel lines">
+          <li className="row">
+            <label className="check grow">
+              <input type="checkbox" checked={allChecked} disabled={action.busy}
+                ref={(el) => { if (el) el.indeterminate = someChecked && !allChecked }}
+                onChange={() => action.run(() => api('PATCH', '/shopping', { checked: !allChecked }), 'shopping')} />
+              <span className="muted">{t('shopping.all')}</span>
+            </label>
+            {/* At the top, next to "tick all", so a long list doesn't have to be scrolled to the end. */}
+            {someChecked && (
               <ConfirmButton label={t('shopping.clear')} question={t('shopping.clearQuestion')} disabled={action.busy}
                 action={() => void action.run(() => api('DELETE', '/shopping/checked'), 'shopping')} />
-            </div>
-          )}
-        </>
+            )}
+          </li>
+          {list.data.map((item) => (
+            <li className="row" key={item.id}>
+              <label className="check grow">
+                <input type="checkbox" checked={item.checked} disabled={action.busy} onChange={() => toggle(item)} />
+                <span className={item.checked ? 'done' : ''}>
+                  {item.name} <strong className="num">{format.amount(item.amount, item.unit)}</strong>
+                </span>
+              </label>
+              <button className="danger icon" aria-label={t('common.removeItem', { name: item.name })} disabled={action.busy}
+                onClick={() => action.run(() => api('DELETE', `/shopping/${item.id}`), 'shopping')}>×</button>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   )
