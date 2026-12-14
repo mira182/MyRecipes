@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addDays, bySection, categoryFromOpenFoodFacts, categoryFromUsda, convertText, displayAmount, EMPTY_FILTER, filterRecipes,
+  addDays, autoTags, bySection, categoryFromOpenFoodFacts, categoryFromUsda, convertText, displayAmount, EMPTY_FILTER, filterRecipes,
   generatePlan, guessFoodCategory, inCalorieFreeList, isValidBarcode, parseIngredient, parseNumber,
-  rankByPantry, recipeNutrition, sameWord, scaleAmount, scaleText, type Food, type Ingredient, type Recipe,
+  rankByPantry, recipeNutrition, sameWord, scaleAmount, scaleText, withAutoTags, type Food, type Ingredient, type Recipe,
 } from '../src/index.ts'
 
 const food = (over: Partial<Food> = {}): Food => ({
@@ -269,5 +269,31 @@ describe('ingredient sections', () => {
     expect(bySection(items).map((g) => [g.section, g.items.map((i) => i.n)]))
       .toEqual([['', [1]], ['Sauce', [2, 3]], ['Dip', [4]]])
     expect(bySection([])).toEqual([])
+  })
+})
+
+describe('automatic tags', () => {
+  // The test food has 5 g of carbs per 100 g.
+  const keto = (over: Partial<Recipe>) => autoTags(recipe(over)).includes('keto')
+  it('tag recipes with at most 6 g of carbs per portion as keto', () => {
+    expect(keto({ ingredients: [ing({ amount: 100 })] })).toBe(true)
+    expect(keto({ ingredients: [ing({ amount: 130 })] })).toBe(false)
+    expect(keto({ ingredients: [ing({ amount: 400 })], servings: 4 })).toBe(true)
+    expect(keto({ ingredients: [ing({ amount: 400, food: food({ carbs: 0 }) })] })).toBe(true)
+  })
+  it("don't tag recipes whose carbs aren't fully known", () => {
+    expect(keto({ ingredients: [ing(), ing({ food: food({ carbs: null }) })] })).toBe(false)
+    expect(keto({ ingredients: [ing(), ing({ name: 'lemon', food: null })] })).toBe(false)
+    expect(keto({ ingredients: [ing(), ing({ name: 'salt', food: null, ignoreCalories: true })] })).toBe(true)
+  })
+  it('add their labels before the recipe tags, without repeating one', () => {
+    expect(withAutoTags(recipe({ tags: ['quick'] }), (t) => t.toUpperCase()).tags).toEqual(['KETO', 'quick'])
+    expect(withAutoTags(recipe({ tags: ['Keto'] })).tags).toEqual(['Keto'])
+    const sweet = recipe({ tags: ['quick'], ingredients: [ing({ amount: 1000 })] })
+    expect(withAutoTags(sweet)).toBe(sweet)
+  })
+  it('can be searched for like any other tag', () => {
+    const list = [recipe({ id: 'low' }), recipe({ id: 'high', ingredients: [ing({ amount: 1000 })] })].map((r) => withAutoTags(r))
+    expect(filterRecipes(list, { ...EMPTY_FILTER, tags: ['keto'] }, 'me').map((r) => r.id)).toEqual(['low'])
   })
 })

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
-import { bySection, recipeNutrition, scaleAmount, scaleText, toShoppingItems, type Nutrition, type Recipe } from '@myrecipes/shared'
+import { bySection, recipeNutrition, scaleAmount, scaleText, toShoppingItems, translateRecipe, type Nutrition, type Recipe } from '@myrecipes/shared'
 import { api, useAction, useRecipes, useShownRecipe, useUser } from '../api.ts'
 import { PlanDialog } from '../PlanDialog.tsx'
 import { RecipeImage } from '../RecipeImage.tsx'
@@ -19,10 +19,12 @@ export function RecipePage() {
 }
 
 function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
-  const { t } = useTranslation()
-  const translated = useShownRecipe()(original)
+  const { t, i18n } = useTranslation()
+  const shown = useShownRecipe()
   const [showOriginal, setShowOriginal] = useState(false)
-  const recipe = showOriginal ? original : translated
+  // Without its translations, the recipe is shown as written, still with its automatic tags.
+  const recipe = shown(showOriginal ? { ...original, translations: [] } : original)
+  const translated = translateRecipe(original, i18n.language) !== original
   const format = useFormat()
   const user = useUser()
   const navigate = useNavigate()
@@ -63,7 +65,7 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
             ...(recipe.shared ? [t('recipe.sharedLabel')] : []),
           ].join(' · ')}
         </p>
-        {translated !== original && original.language && (
+        {translated && original.language && (
           <p className="small muted row">
             {t(showOriginal ? 'recipe.original' : 'recipe.translatedFrom', { language: t(`recipe.languages.${original.language}`) })}
             <button className="quiet" onClick={() => setShowOriginal(!showOriginal)}>

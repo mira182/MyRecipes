@@ -28,6 +28,7 @@
     "hidden_many": "{{count}} receptu je skryto kvůli hledání nebo filtrům.",
     "hidden_other": "{{count}} receptů je skrytých kvůli hledání nebo filtrům."
   },
+  "autoTags": { "keto": "keto" },
   "search": {
     "text": "Hledat v názvech, ingrediencích, štítcích a postupu", "suitableFor": "Vhodné pro", "filters": "Filtry", "any": "Vše", "maxKcal": "Max. kcal na porci",
     "maxMinutes": "Max. počet minut", "owner": "Čí recepty",

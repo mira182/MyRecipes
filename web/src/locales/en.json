@@ -26,6 +26,7 @@
     "hidden_one": "{{count}} recipe is hidden by your search or filters.",
     "hidden_other": "{{count}} recipes are hidden by your search or filters."
   },
+  "autoTags": { "keto": "keto" },
   "search": {
     "text": "Search names, ingredients, tags and steps", "suitableFor": "Suitable for", "filters": "Filters", "any": "Any", "maxKcal": "Max. kcal per portion",
     "maxMinutes": "Max. minutes", "owner": "Whose recipes",
