@@ -7,6 +7,7 @@ export PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 src=$(cd "$(dirname "$0")/.." && pwd)
 dir=$1
 image=$2
+scan=$3
 
 mkdir -p "$dir"
 cp -R "$src/." "$dir/"
@@ -24,8 +25,9 @@ setting() {
 }
 if [ -n "$image" ]; then
   setting APP_IMAGE "$image"
-  # Keeps the camera scan's model running if it was turned on.
-  if grep -q '^COMPOSE_PROFILES=.*scan' .env; then setting COMPOSE_PROFILES autodeploy,scan; else setting COMPOSE_PROFILES autodeploy; fi
+  if [ "$scan" = scan ]; then setting OLLAMA_URL http://ollama:11434; fi
+  # Keeps the camera scan's model running once it was turned on.
+  if [ "$scan" = scan ] || grep -q '^COMPOSE_PROFILES=.*scan' .env; then setting COMPOSE_PROFILES autodeploy,scan; else setting COMPOSE_PROFILES autodeploy; fi
 fi
 
 if docker compose version >/dev/null 2>&1; then dc='docker compose'; else dc='docker-compose'; fi
