@@ -593,10 +593,14 @@ describe('API', () => {
     // A stand-in for Ollama, answering like it does: one JSON object per line, the answer split up.
     const sent: any[] = []
     let answer = 200
+    // Holds the answer back until the test lets it go, so it can look at a scan that is still running.
+    let release = () => {}
+    const held = new Promise<void>((resolve) => { release = resolve })
     const ollama = createServer((req, res) => {
       let body = ''
       req.on('data', (chunk) => { body += chunk })
-      req.on('end', () => {
+      req.on('end', async () => {
+        await held
         expect(req.url).toBe('/api/chat')
         sent.push(JSON.parse(body))
         const content = JSON.stringify({ ingredients: ['vejce', 'Mouky', 'mléko', 'mléko', ' '] })
@@ -615,6 +619,7 @@ describe('API', () => {
       expect(started).toMatchObject({ status: 200, body: { done: false, phase: 'waiting' } })
       // One scan at a time per person.
       expect((await scan(photo)).body).toEqual({ error: 'scanRunning' })
+      release()
       expect(await result()).toMatchObject({ id: started.body.id, done: true, ingredients: ['Vejce', 'mouka', 'mléko'] })
       expect(sent[0]).toMatchObject({ model: 'qwen3-vl:2b-instruct', stream: true, format: { type: 'object' } })
       expect(sent[0].messages[0].images).toHaveLength(1)
