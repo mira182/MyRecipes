@@ -12,6 +12,7 @@ import { HttpError } from './http.ts'
 import { imageRoutes } from './images.ts'
 import { importKeyRoutes, importRoutes } from './importApi.ts'
 import { webImportRoutes } from './webImport.ts'
+import { pantryScanRoutes } from './pantryScan.ts'
 import { planningRoutes } from './planning.ts'
 import { recipeRoutes } from './recipes.ts'
 
@@ -81,6 +82,7 @@ export async function buildApp(options: { logger?: boolean } = {}) {
     planningRoutes(secure)
     importKeyRoutes(secure)
     webImportRoutes(secure)
+    pantryScanRoutes(secure)
   })
 
   const web = fileURLToPath(new URL('../../web/dist', import.meta.url))

@@ -6,6 +6,7 @@ import {
   tagsByLastUse, type Recipe, type RecipeFilter, type RecipeSort,
 } from '@myrecipes/shared'
 import { useHousehold, useRecipes, useShownRecipe, useUser } from '../api.ts'
+import { PantryScan } from '../PantryScan.tsx'
 import { RecipeImage } from '../RecipeImage.tsx'
 import { Stars } from '../Stars.tsx'
 import { getRecentTags, getRecipeView, rememberTags, setRecipeView, type RecipeView } from '../settings.ts'
@@ -153,6 +154,7 @@ export function RecipesPage() {
           <ChipInput label={t('search.exclude')} values={filter.exclude} onChange={(exclude) => set({ exclude })} />
           {filter.exclude.length > 0 && <p className="small muted">{t('search.excludeHint')}</p>}
           <ChipInput label={t('search.pantry')} values={pantry} onChange={setPantry} />
+          <PantryScan pantry={pantry} onChange={setPantry} />
           <p className="small muted">{t('search.pantryHint')}</p>
           <div><button onClick={() => { setFilter(EMPTY_FILTER); setPantry([]) }}>{t('search.clear')}</button></div>
         </div>

@@ -39,6 +39,8 @@
     "excludeHint": "Porovnávají se jen názvy ingrediencí. Pokud máte alergii, vždy zkontrolujte celý recept.",
     "pantry": "Mám doma",
     "pantryHint": "Nejdříve se zobrazí recepty, pro které máte nejvíce ingrediencí. Ingredience, které se nepočítají do kalorií, například voda nebo sůl, se neberou v úvahu.",
+    "scan": "Vyfotit, co mám doma", "scanning": "Prohlížím fotku…", "scanNothing": "Na fotce nejsou žádné nové ingredience.",
+    "scanAdded_one": "Z fotky přidána {{count}} ingredience. Odeberte ty, které nesedí.", "scanAdded_few": "Z fotky přidány {{count}} ingredience. Odeberte ty, které nesedí.", "scanAdded_many": "Z fotky přidáno {{count}} ingredience. Odeberte ty, které nesedí.", "scanAdded_other": "Z fotky přidáno {{count}} ingrediencí. Odeberte ty, které nesedí.",
     "match": "Ingredience, které máte: {{have}} z {{needed}}", "clear": "Vymazat filtry"
   },
   "recipe": {
@@ -202,6 +204,7 @@
     "ownerOnly": "Tohle může udělat jen správce domácnosti.", "foodInUse": "Tuto potravinu používá některý recept, proto ji nelze smazat.",
     "searchFailed": "Databáze potravin není dostupná. Zkuste to později nebo zadejte hodnoty ručně.",
     "searchBusy": "Příliš mnoho hledání potravin. Počkejte minutu a zkuste to znovu.", "searchShort": "Zadejte alespoň 2 znaky.",
+    "scanKeyMissing": "Skenování fotek není nastavené. Přidejte ANTHROPIC_API_KEY do souboru .env na serveru.", "scanFailed": "Fotku se nepodařilo přečíst. Zkuste to znovu, nebo ingredience napište.", "scanBusy": "Příliš mnoho skenování fotek. Počkejte minutu a zkuste to znovu.",
     "usdaKeyMissing": "Hledání základních potravin zatím není nastavené. Správce aplikace musí přidat bezplatný klíč USDA.",
     "nothingToPlan": "Nenašly se žádné vhodné recepty. Zkontrolujte, jestli mají úplné kalorie a jsou označené pro vybraná jídla.",
     "imageInvalid": "Tuto fotku nelze použít. Vyberte obrázek ve formátu JPEG, PNG nebo WebP.", "imageTooLarge": "Fotka je příliš velká. Limit je 15 MB.",

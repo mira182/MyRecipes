@@ -96,6 +96,24 @@ export function rankByPantry(recipes: Recipe[], pantry: string[]): PantryMatch[]
 }
 
 /**
+ * Cleans up the names a camera scan found, before they go to `rankByPantry`: drops empty and repeated
+ * names, and uses the user's own ingredient name when one matches, so the chips read like their recipes.
+ */
+export function pantryFromScan(found: string[], known: string[], most = 40): string[] {
+  const result: string[] = []
+  for (const raw of found) {
+    const name = raw.replace(/\s+/g, ' ').trim().slice(0, 60)
+    if (!name) continue
+    const own = known.find((k) => normalize(k) === normalize(name))
+      ?? known.find((k) => nameMatches(k, name) && nameMatches(name, k))
+    const chosen = own ?? name
+    if (!result.some((r) => normalize(r) === normalize(chosen))) result.push(chosen)
+    if (result.length >= most) break
+  }
+  return result
+}
+
+/**
  * Every tag of the recipes, once, for suggestions: those in `recent` first, in its order, then by the
  * latest change to a recipe with the tag, newest first. Tags no recipe has any more are left out.
  */

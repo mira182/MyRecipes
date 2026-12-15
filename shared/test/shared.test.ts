@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   addDays, autoTags, bySection, categoryFromOpenFoodFacts, categoryFromUsda, convertText, displayAmount, EMPTY_FILTER, filterRecipes,
   generatePlan, groupShopping, guessFoodCategory, inCalorieFreeList, isValidBarcode, parseIngredient, parseNumber,
-  rankByPantry, recipeNutrition, sameWord, sauceLinks, scaleAmount, scaleText, sortRecipes, stepIngredients, stepTimers, tagsByLastUse, withAutoTags, type Food, type Ingredient, type Recipe,
+  pantryFromScan, rankByPantry, recipeNutrition, sameWord, sauceLinks, scaleAmount, scaleText, sortRecipes, stepIngredients, stepTimers, tagsByLastUse, withAutoTags, type Food, type Ingredient, type Recipe,
 } from '../src/index.ts'
 
 const food = (over: Partial<Food> = {}): Food => ({
@@ -233,6 +233,11 @@ describe('search', () => {
   it('ranks by what is at home', () => {
     expect(rankByPantry([soup, cake], ['mrkev', 'egg']).map((m) => [m.recipe.id, m.have, m.needed]))
       .toEqual([['cake', 1, 1], ['soup', 1, 2]])
+  })
+  it('cleans up the names a camera scan found', () => {
+    expect(pantryFromScan([' Mrkev ', 'mouky', 'eggs', '', 'Egg', 'máslo', 'kečup'], ['mrkev', 'Egg', 'Máslo', 'mouka']))
+      .toEqual(['mrkev', 'mouka', 'Egg', 'Máslo', 'kečup'])
+    expect(pantryFromScan(['a', 'b', 'c'], [], 2)).toEqual(['a', 'b'])
   })
 })
 

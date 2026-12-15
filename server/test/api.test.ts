@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import pg from 'pg'
 import sharp from 'sharp'
 import { MIN_PASSWORD_LENGTH, translateRecipe, type FoodInput, type RecipeInput } from '@myrecipes/shared'
@@ -35,8 +35,8 @@ function client(cookie = '') {
     const set = res.cookies.find((c) => c.name === 'session')
     return { status: res.statusCode, body: res.json(), set, cookie: set ? `session=${set.value}` : '' }
   }
-  const upload = async (url: string, payload: Buffer, type = 'image/jpeg') => {
-    const res = await app.inject({ method: 'PUT', url, payload, headers: { cookie, 'content-type': type } })
+  const upload = async (url: string, payload: Buffer, type = 'image/jpeg', method: Method = 'PUT') => {
+    const res = await app.inject({ method, url, payload, headers: { cookie, 'content-type': type } })
     return { status: res.statusCode, body: res.json() }
   }
   const download = (url: string) => app.inject({ method: 'GET', url, headers: { cookie } })
@@ -569,6 +569,44 @@ describe('API', () => {
     expect((await ben.call('GET', '/api/shopping')).body).toHaveLength(2)
   })
 
+  it('turns a photo into ingredient names, using the names from the person\'s recipes', async () => {
+    const owner = anna
+    const ingredients = ['Vejce', 'mouka'].map((name) =>
+      ({ name, amount: 1, unit: 'pc' as const, note: '', foodId: null, ignoreCalories: false, section: '' }))
+    expect((await owner.call('POST', '/api/recipes', recipe({ ingredients }))).status).toBe(200)
+    const photo = await sharp({ create: { width: 64, height: 48, channels: 3, background: '#c84' } }).jpeg().toBuffer()
+    const scan = (payload: Buffer) => owner.upload('/api/pantry/scan', payload, 'image/jpeg', 'POST')
+
+    expect((await client().upload('/api/pantry/scan', photo, 'image/jpeg', 'POST')).status).toBe(401)
+    expect((await scan(photo)).body).toEqual({ error: 'scanKeyMissing' })
+
+    vi.stubEnv('ANTHROPIC_API_KEY', 'test-key')
+    const sent: any[] = []
+    const realFetch = globalThis.fetch
+    vi.stubGlobal('fetch', async (url: string | URL | Request, init?: RequestInit) => {
+      if (!String(url).startsWith('https://api.anthropic.com/')) return realFetch(url, init)
+      sent.push(JSON.parse(String(init?.body)))
+      const text = JSON.stringify({ ingredients: ['vejce', 'Mouky', 'mléko', 'mléko', ' '] })
+      return new Response(JSON.stringify({
+        id: 'msg_test', type: 'message', role: 'assistant', model: 'claude-opus-5-5', stop_reason: 'end_turn',
+        stop_sequence: null, content: [{ type: 'text', text }], usage: { input_tokens: 1, output_tokens: 1 },
+      }), { headers: { 'content-type': 'application/json' } })
+    })
+    try {
+      const res = await scan(photo)
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ ingredients: ['Vejce', 'mouka', 'mléko'] })
+      const content = sent[0].messages[0].content
+      expect(content[0]).toMatchObject({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg' } })
+      expect(content[1].text).toContain('\nVejce\n')
+      expect(content[1].text).toContain('\nmouka')
+      expect((await scan(Buffer.from('not a photo'))).body).toEqual({ error: 'imageInvalid' })
+    } finally {
+      vi.unstubAllGlobals()
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('accepts passwords from MIN_PASSWORD_LENGTH characters', async () => {
     const short = 'x'.repeat(MIN_PASSWORD_LENGTH - 1)
     const ok = 'y'.repeat(MIN_PASSWORD_LENGTH)
@@ -610,3 +648,4 @@ describe('food database results', () => {
     expect(fromOpenFoodFacts({ ...item, nutriments: {} })).toBeNull()
   })
 })
+

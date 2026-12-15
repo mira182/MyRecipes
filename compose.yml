@@ -13,6 +13,8 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       REGISTRATION: ${REGISTRATION:-invite}
       USDA_API_KEY: ${USDA_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      SCAN_MODEL: ${SCAN_MODEL:-}
       # The HTTPS address people open, if a proxy changes the Host header.
       APP_ORIGIN: ${APP_ORIGIN:-}
     # Reachable only from this computer. Phones connect over HTTPS, through Tailscale or Caddy.

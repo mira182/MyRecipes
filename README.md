@@ -144,11 +144,16 @@ above includes them. Only people who can see a recipe can open its photo. Photos
 are saved for offline use until you sign out, or until they're cleared to make room. To change the size
 or quality, edit `server/src/images.ts`; this affects only new uploads.
 
-## Camera feature (later)
+## Camera scan: what I have at home
 
-`rankByPantry(recipes, names)` in `shared/src/search.ts` already powers the **I have at home** filter.
-A camera feature only needs to turn a photo into a list of names, let the user correct it, and pass it
-to that function. Send photos through the server, so the image recognition key never reaches the phone.
+Under **Filters**, **Take a photo of what I have** opens the phone's camera (or picks a photo on a computer).
+The server sends the photo to Claude together with the ingredient names from your recipes, and the names
+it finds are added to **I have at home**, where you can remove wrong ones or type missed ones.
+`rankByPantry` in `shared/src/search.ts` then ranks the recipes.
+
+To turn it on, set `ANTHROPIC_API_KEY` in `.env` (from https://platform.claude.com) and restart. The key stays
+on the server; the photo is shrunk, sent and not stored. A scan costs about 1 cent with the default model;
+set `SCAN_MODEL=claude-sonnet-5-5` for a cheaper one. The code is in `server/src/pantryScan.ts`.
 
 ## Develop
 
