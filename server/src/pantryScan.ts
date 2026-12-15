@@ -17,9 +17,10 @@ import { VISIBLE } from './recipes.ts'
  * Scans run one at a time, to keep memory use low.
  */
 const ollamaUrl = () => process.env.OLLAMA_URL?.replace(/\/+$/, '') ?? ''
-const model = () => process.env.SCAN_MODEL || 'qwen3-vl:4b-instruct'
+// The default suits a DS920+ (8 GB, a Celeron without AVX): small enough to fit and finish in minutes.
+const model = () => process.env.SCAN_MODEL || 'qwen3-vl:2b-instruct'
 // Fewer pixels make a scan much faster on a CPU, and are still enough to tell foods apart.
-const LONGEST_SIDE = 1024
+const LONGEST_SIDE = 768
 // The person's most used ingredient names, so the answer matches their recipes. Kept short, as a
 // long prompt slows a small model down.
 const MOST_KNOWN = 150

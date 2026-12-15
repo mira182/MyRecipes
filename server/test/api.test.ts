@@ -603,7 +603,7 @@ describe('API', () => {
       const started = await scan(photo)
       expect(started.status).toBe(200)
       expect(await result(started.body.id)).toMatchObject({ status: 200, body: { done: true, ingredients: ['Vejce', 'mouka', 'mléko'] } })
-      expect(sent[0]).toMatchObject({ model: 'qwen3-vl:4b-instruct', stream: false, format: { type: 'object' } })
+      expect(sent[0]).toMatchObject({ model: 'qwen3-vl:2b-instruct', stream: false, format: { type: 'object' } })
       expect(sent[0].messages[0].images).toHaveLength(1)
       expect(sent[0].messages[0].content).toContain('Vejce')
       // Other people can't see the result.

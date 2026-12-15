@@ -157,10 +157,10 @@ To turn it on, add two lines to `.env` and run the deploy again (on the NAS, `su
     COMPOSE_PROFILES=autodeploy,scan
     OLLAMA_URL=http://ollama:11434
 
-This starts [Ollama](https://ollama.com) beside the app. The app downloads the model, about 3 GB, the first
-time it starts. A scan needs about 4 GB of free memory and, without a graphics card, can take a few
-minutes; the memory is freed 5 minutes after the last scan. `SCAN_MODEL=qwen3-vl:2b-instruct` is faster
-and less accurate. The code is in `server/src/pantryScan.ts`.
+This starts [Ollama](https://ollama.com) beside the app. The app downloads the model, about 2 GB, the first
+time it starts. A scan needs about 3 GB of free memory and, without a graphics card, can take several
+minutes; the memory is freed 5 minutes after the last scan. On a stronger machine,
+`SCAN_MODEL=qwen3-vl:4b-instruct` is more accurate. The code is in `server/src/pantryScan.ts`.
 
 ## Develop
 
