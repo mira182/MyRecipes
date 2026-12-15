@@ -127,6 +127,11 @@
     "fats": "Oleje a tuky", "sweets": "Sladkosti a cukr", "spices": "Koření a bylinky", "sauces": "Omáčky a dochucovadla",
     "drinks": "Nápoje", "other": "Ostatní"
   },
+  "rating": {
+    "outOf5": "{{value}} z 5", "rate": "Ohodnotit na {{value}} z 5", "yours": "Vaše hodnocení", "remove": "Odebrat vaše hodnocení",
+    "count_one": "{{count}} hodnocení", "count_few": "{{count}} hodnocení", "count_many": "{{count}} hodnocení", "count_other": "{{count}} hodnocení",
+    "none": "Zatím bez hodnocení"
+  },
   "cook": {
     "step": "Krok {{n}} z {{count}}", "previous": "Předchozí", "next": "Další", "forStep": "V tomto kroku",
     "done": "Hotovo, uvařeno", "awake": "Během vaření obrazovka nezhasne.",

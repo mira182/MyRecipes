@@ -119,6 +119,10 @@
     "fats": "Oils and fats", "sweets": "Sweets and sugar", "spices": "Spices and herbs", "sauces": "Sauces and condiments",
     "drinks": "Drinks", "other": "Other"
   },
+  "rating": {
+    "outOf5": "{{value}} out of 5", "rate": "Rate {{value}} out of 5", "yours": "Your rating", "remove": "Remove your rating",
+    "count_one": "{{count}} rating", "count_other": "{{count}} ratings", "none": "Not rated yet"
+  },
   "cook": {
     "step": "Step {{n}} of {{count}}", "previous": "Previous", "next": "Next", "forStep": "In this step",
     "done": "Done, I cooked it", "awake": "The screen stays on while you cook.",

@@ -47,6 +47,16 @@ const FOOD = (f: string) => `'id', ${f}.id, 'name', ${f}.name, 'basis', ${f}.bas
 export const VISIBLE = `(r.deleted_at is null and (r.owner_id = $1 or r.household_id =
   (select household_id from household_members where user_id = $1)))`
 
+/**
+ * SQL for ratings (x) of recipe r that count: by people who can still see it, its owner and the members
+ * of the household it's shared with. A rating by someone who left the household stops counting.
+ */
+const CAN_RATE = `(x.user_id = r.owner_id or x.user_id in
+  (select m.user_id from household_members m where m.household_id = r.household_id))`
+const ratingInput = z.object({
+  rating: z.number().min(1).max(5).refine((n) => Number.isInteger(n * 2), 'Half points only').nullable(),
+})
+
 /** How long a deleted recipe can still be restored. */
 const RESTORABLE = `interval '1 day'`
 /** Removes deleted recipes for good once they can no longer be restored. */
@@ -61,6 +71,9 @@ export async function visibleRecipes(db: Db, userId: string, id?: string): Promi
        exists (select 1 from recipe_favourites v where v.user_id = $1 and v.recipe_id = r.id) as favourite,
        exists (select 1 from recipe_bookmarks b where b.user_id = $1 and b.recipe_id = r.id) as bookmarked,
        (select max(c.cooked_at) from recipe_cooked c where c.user_id = $1 and c.recipe_id = r.id) as "lastCooked",
+       (select avg(x.half_points)::float8 / 2 from recipe_ratings x where x.recipe_id = r.id and ${CAN_RATE}) as rating,
+       (select count(*)::int from recipe_ratings x where x.recipe_id = r.id and ${CAN_RATE}) as "ratingCount",
+       (select x.half_points::float8 / 2 from recipe_ratings x where x.recipe_id = r.id and x.user_id = $1) as "myRating",
        coalesce((
          select json_agg(json_build_object(
            'name', i.name, 'amount', i.amount, 'unit', i.unit, 'note', i.note, 'foodId', i.food_id,
@@ -157,6 +170,19 @@ export function recipeRoutes(app: FastifyInstance) {
     mustAffect(await pool.query(
       `update recipes set deleted_at = null where owner_id = $1 and id = $2 and deleted_at >= now() - ${RESTORABLE}`,
       [req.user.id, idFrom(req.params)]))
+    return { ok: true }
+  })
+
+  /** Sets the person's own rating, 1 to 5 in half points, or removes it with null. */
+  app.put('/api/recipes/:id/rating', async (req) => {
+    const id = idFrom(req.params)
+    const { rating } = parse(ratingInput, req.body)
+    await assertVisible(pool, req.user.id, id)
+    await pool.query(rating === null
+      ? 'delete from recipe_ratings where user_id = $1 and recipe_id = $2'
+      : `insert into recipe_ratings (user_id, recipe_id, half_points) values ($1, $2, $3)
+         on conflict (user_id, recipe_id) do update set half_points = $3, rated_at = now()`,
+    rating === null ? [req.user.id, id] : [req.user.id, id, rating * 2])
     return { ok: true }
   })
 

@@ -518,6 +518,23 @@ describe('API', () => {
     expect(await mine(ben)).toMatchObject({ bookmarked: false })
   })
 
+  it('averages the ratings of everyone who can see a recipe, in half points from 1 to 5', async () => {
+    const mine = async (who: typeof anna) => (await who.call('GET', '/api/recipes')).body.find((r: any) => r.id === recipeId)
+    const rate = (who: typeof anna, rating: unknown) => who.call('PUT', `/api/recipes/${recipeId}/rating`, { rating })
+    expect(await mine(ben)).toMatchObject({ rating: null, ratingCount: 0, myRating: null })
+    for (const bad of [0.5, 5.5, 3.3, '4', undefined]) expect((await rate(ben, bad)).status).toBe(400)
+    expect((await rate(eve, 4)).status).toBe(404)
+    expect((await rate(ben, 4)).status).toBe(200)
+    expect((await rate(ben, 4.5)).status).toBe(200) // Changes Ben's rating rather than adding one.
+    expect((await rate(anna, 3)).status).toBe(200)
+    expect(await mine(ben)).toMatchObject({ rating: 3.75, ratingCount: 2, myRating: 4.5 })
+    expect(await mine(anna)).toMatchObject({ rating: 3.75, ratingCount: 2, myRating: 3 })
+    expect((await rate(anna, null)).status).toBe(200)
+    expect(await mine(anna)).toMatchObject({ rating: 4.5, ratingCount: 1, myRating: null })
+    await rate(anna, 3)
+    // When Anna leaves the household below, Ben's rating stops counting for her recipe.
+  })
+
   it('puts removed shopping items back as they were', async () => {
     await anna.call('POST', '/api/shopping', { items: [{ name: 'Undo eggs', amount: 6, unit: 'pc' }, { name: 'Undo tea', amount: null, unit: null }] })
     const before = (await ben.call('GET', '/api/shopping')).body
@@ -544,7 +561,7 @@ describe('API', () => {
     await anna.call('POST', '/api/household/leave')
     expect((await ben.call('GET', '/api/recipes')).body).toEqual([])
     expect((await ben.call('GET', '/api/plan?from=2026-12-07&to=2026-12-13')).body).toEqual([])
-    expect((await anna.call('GET', '/api/recipes')).body).toMatchObject([{ shared: false }])
+    expect((await anna.call('GET', '/api/recipes')).body).toMatchObject([{ shared: false, rating: 3, ratingCount: 1, myRating: 3 }])
     expect((await ben.call('GET', '/api/household')).body.household.members).toEqual([{ id: ben.id, name: 'ben', role: 'owner' }])
     expect((await anna.call('GET', '/api/shopping')).body).toEqual([])
     // The last person to leave keeps the list.

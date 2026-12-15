@@ -90,6 +90,11 @@ export interface Recipe extends RecipeBase {
   bookmarked: boolean
   /** When the signed-in person last marked it as cooked, or null if never. */
   lastCooked: string | null
+  /** The average of the ratings by people who can see it, 1 to 5, or null if nobody rated it. */
+  rating: number | null
+  ratingCount: number
+  /** The signed-in person's own rating, 1 to 5 in half points, or null. */
+  myRating: number | null
   ingredients: Ingredient[]
 }
 

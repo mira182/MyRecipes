@@ -314,3 +314,17 @@ dialog.cooking:not([open]) { display: none; }
 .star.danger { color: var(--color-danger); }
 /* Edit and delete on each saved food, close together. */
 .food-actions { gap: 0.1rem; }
+/* Ratings: five stars, filled to the nearest half. The filled star is laid over the outline and cut to width. */
+.rating { display: inline-flex; gap: 1px; color: var(--color-primary); vertical-align: -0.15em; }
+.rating-star, .rate-slot { position: relative; display: inline-block; line-height: 0; }
+.rating-fill { position: absolute; inset: 0 auto 0 0; overflow: hidden; }
+.rating-line { display: inline-flex; align-items: center; gap: 0.35rem; }
+/* Your own rating: each star has two invisible buttons, its left half for a half point, its right half for a whole one. */
+.rate { display: inline-flex; align-items: center; gap: 3px; color: var(--color-primary); }
+.rate-slot button, .rate-slot button[aria-pressed='true'] {
+  position: absolute; top: 0; bottom: 0; width: 50%; min-width: 0; min-height: 0; padding: 0; background: none; border: 0;
+}
+.rate-slot button:hover { border: 0; }
+.rate-slot .rate-left { left: 0; }
+.rate-slot .rate-right { right: 0; }
+.rate-slot button:focus-visible { outline: 2px solid var(--color-link); outline-offset: 1px; }

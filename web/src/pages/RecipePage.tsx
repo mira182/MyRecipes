@@ -7,6 +7,7 @@ import { notify } from '../notifications.tsx'
 import { CookingMode } from '../CookingMode.tsx'
 import { PlanDialog } from '../PlanDialog.tsx'
 import { RecipeImage } from '../RecipeImage.tsx'
+import { RateStars, Stars } from '../Stars.tsx'
 import { ConfirmButton, ErrorText, Icon, ICON_PATHS, isYouTube, NumberInput, Pending, Scaled, useFormat } from '../ui.tsx'
 
 export function RecipePage() {
@@ -53,6 +54,7 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
     navigate('/recipes')
     notifyUndo(t('recipe.deleted'), () => api('POST', `/recipes/${id}/restore`), 'recipes', 'plan')
   }
+  const rate = (rating: number | null) => action.run(() => api('PUT', `/recipes/${recipe.id}/rating`, { rating }), 'recipes')
   const toggleFavourite = () =>
     action.run(() => api('PUT', `/recipes/${recipe.id}/favourite`, { favourite: !recipe.favourite }), 'recipes')
   const toggleBookmark = () =>
@@ -133,6 +135,21 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
             ...(recipe.lastCooked ? [t('recipe.lastCooked', { when: format.ago(recipe.lastCooked) })] : []),
           ].join(' · ')}
         </p>
+        <div className="row">
+          {recipe.rating == null
+            ? <span className="muted small">{t('rating.none')}</span>
+            : (
+              <span className="rating-line">
+                <Stars value={recipe.rating} />
+                <strong className="num">{format.number(recipe.rating, 1)}</strong>
+                <span className="muted small">({t('rating.count', { count: recipe.ratingCount })})</span>
+              </span>
+            )}
+          <span className="rating-line">
+            <span className="small">{t('rating.yours')}</span>
+            <RateStars value={recipe.myRating ?? null} disabled={action.busy} onRate={rate} />
+          </span>
+        </div>
         {translated && original.language && (
           <p className="small muted row">
             {t(showOriginal ? 'recipe.original' : 'recipe.translatedFrom', { language: t(`recipe.languages.${original.language}`) })}

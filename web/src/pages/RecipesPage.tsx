@@ -7,6 +7,7 @@ import {
 } from '@myrecipes/shared'
 import { useHousehold, useRecipes, useShownRecipe, useUser } from '../api.ts'
 import { RecipeImage } from '../RecipeImage.tsx'
+import { Stars } from '../Stars.tsx'
 import { getRecentTags, getRecipeView, rememberTags, setRecipeView, type RecipeView } from '../settings.ts'
 import { ChipInput, Field, isYouTube, NumberInput, Pending, useFormat } from '../ui.tsx'
 
@@ -203,6 +204,13 @@ function RecipeCard({ recipe, mine, match, compact }: { recipe: Recipe; mine: bo
       </span>
       <h2>{recipe.favourite && <span className="favourite" title={t('recipe.favourite')}>★ </span>}
         {recipe.bookmarked && <span className="favourite" title={t('recipe.bookmark')}><Icon size={16} path={BOOKMARK} /> </span>}{recipe.title}</h2>
+      {recipe.rating != null && (
+        <span className="rating-line small">
+          <Stars value={recipe.rating} size={15} />
+          <span className="num">{format.number(recipe.rating, 1)}</span>
+          <span className="muted">({recipe.ratingCount})</span>
+        </span>
+      )}
       {!compact && recipe.meals.length > 0 && (
         <span className="small muted">{t('search.suitableFor')}: {recipe.meals.map((m) => t(`meals.${m}`)).join(', ')}</span>
       )}
