@@ -37,7 +37,7 @@
     "excludeHint": "This only compares ingredient names. If you have an allergy, always check the full recipe.",
     "pantry": "I have at home",
     "pantryHint": "Recipes that use the most of what you have come first. Ingredients not counted for calories, such as water or salt, are ignored.",
-    "scan": "Take a photo of what I have", "scanning": "Looking at the photo. This can take a few minutes, so keep this page open.", "scanNothing": "No new ingredients found in the photo.",
+    "scan": "Take a photo of what I have", "scanPhase": { "waiting": "Sending the photo…", "reading": "Looking at the photo. This can take several minutes, so keep this page open.", "writing": "Almost done: writing the list…" }, "scanMinutes_one": "({{count}} min so far)", "scanMinutes_other": "({{count}} min so far)", "scanNothing": "No new ingredients found in the photo.",
     "scanAdded_one": "Added {{count}} ingredient from the photo. Remove any that are wrong.", "scanAdded_other": "Added {{count}} ingredients from the photo. Remove any that are wrong.",
     "match": "You have {{have}} of {{needed}} ingredients", "clear": "Clear filters"
   },

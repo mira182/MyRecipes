@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { request, type IncomingMessage } from 'node:http'
 import { pantryFromScan } from '@myrecipes/shared'
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify'
 import sharp from 'sharp'
@@ -25,10 +26,10 @@ const LONGEST_SIDE = 768
 // long prompt slows a small model down.
 const MOST_KNOWN = 150
 const MOST_WAITING = 5
-const KEEP_RESULT_MS = 10 * 60_000
-const SCAN_TIMEOUT_MS = 10 * 60_000
+const KEEP_RESULT_MS = 30 * 60_000
+const SCAN_TIMEOUT_MS = 30 * 60_000
 
-type Scan = { userId: string; done: false } | { userId: string; done: true; ingredients?: string[]; error?: string }
+type Scan = { userId: string; done: false; phase: 'waiting' | 'reading' | 'writing' } | { userId: string; done: true; ingredients?: string[]; error?: string }
 const scans = new Map<string, Scan>()
 let queue: Promise<unknown> = Promise.resolve()
 let waiting = 0
@@ -67,30 +68,61 @@ export function scanPrompt(known: string[], language: string): string {
   ].join('\n')
 }
 
-async function recognize(photo: Buffer, prompt: string): Promise<string[]> {
-  const res = await fetch(`${ollamaUrl()}/api/chat`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    signal: AbortSignal.timeout(SCAN_TIMEOUT_MS),
-    body: JSON.stringify({
-      model: model(), stream: false, format: ANSWER_SCHEMA, options: { temperature: 0 },
-      messages: [{ role: 'user', content: prompt, images: [photo.toString('base64')] }],
-    }),
+/**
+ * Posts to Ollama with node:http rather than fetch: fetch gives up when the answer takes over 5
+ * minutes to start, and a NAS without a graphics card can spend longer than that on one photo.
+ */
+function post(path: string, body: object, timeoutMs: number): Promise<IncomingMessage> {
+  return new Promise((resolve, reject) => {
+    const req = request(`${ollamaUrl()}${path}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(timeoutMs),
+    }, resolve)
+    req.on('error', reject)
+    req.end(JSON.stringify(body))
   })
-  if (res.status === 404) throw new Error('modelMissing')
-  if (!res.ok) throw new Error(`Ollama answered ${res.status}`)
-  const data = await res.json() as { message?: { content?: string } }
-  return Answer.parse(JSON.parse(data.message?.content ?? '')).ingredients
+}
+
+/** Reads Ollama's streamed answer, one JSON object per line. */
+async function eachLine(res: IncomingMessage, use: (line: any) => void) {
+  const decoder = new TextDecoder()
+  let rest = ''
+  for await (const chunk of res) {
+    const lines = (rest + decoder.decode(chunk as Buffer, { stream: true })).split('\n')
+    rest = lines.pop()!
+    for (const line of lines) if (line.trim()) use(JSON.parse(line))
+  }
+  if (rest.trim()) use(JSON.parse(rest))
+}
+
+async function recognize(photo: Buffer, prompt: string, onWriting: () => void): Promise<string[]> {
+  const res = await post('/api/chat', {
+    model: model(), stream: true, format: ANSWER_SCHEMA, options: { temperature: 0 },
+    messages: [{ role: 'user', content: prompt, images: [photo.toString('base64')] }],
+  }, SCAN_TIMEOUT_MS)
+  if (res.statusCode !== 200) res.resume()
+  if (res.statusCode === 404) throw new Error('modelMissing')
+  if (res.statusCode !== 200) throw new Error(`Ollama answered ${res.statusCode}`)
+  let content = ''
+  await eachLine(res, (line) => {
+    if (line.error) throw new Error(`Ollama: ${line.error}`)
+    // The first words mean the model has finished looking at the photo, the slow part.
+    if (!content && line.message?.content) onWriting()
+    content += line.message?.content ?? ''
+  })
+  return Answer.parse(JSON.parse(content)).ingredients
 }
 
 /** Downloads the model when the server starts, so the first scan doesn't have to. Several GB, once. */
 export async function prepareScanModel(log: FastifyBaseLogger) {
   if (!ollamaUrl()) return
   try {
-    const res = await fetch(`${ollamaUrl()}/api/pull`, {
-      method: 'POST', body: JSON.stringify({ model: model(), stream: false }), signal: AbortSignal.timeout(60 * 60_000),
-    })
-    if (!res.ok) throw new Error(`Ollama answered ${res.status}`)
+    const res = await post('/api/pull', { model: model(), stream: true }, 6 * 60 * 60_000)
+    if (res.statusCode !== 200) {
+      res.resume()
+      throw new Error(`Ollama answered ${res.statusCode}`)
+    }
+    log.info(`Downloading the scan model ${model()} if needed`)
+    await eachLine(res, (line) => { if (line.error) throw new Error(`Ollama: ${line.error}`) })
     log.info(`Scan model ${model()} is ready`)
   } catch (err) {
     log.warn({ err }, `Couldn't download the scan model ${model()}`)
@@ -107,7 +139,7 @@ export function pantryScanRoutes(app: FastifyInstance) {
     const id = randomUUID()
     const userId = req.user.id
     const prompt = scanPrompt(known, req.user.language ?? 'cs')
-    scans.set(id, { userId, done: false })
+    scans.set(id, { userId, done: false, phase: 'waiting' })
     waiting++
     const finish = (result: Omit<Extract<Scan, { done: true }>, 'userId' | 'done'>) => {
       scans.set(id, { userId, done: true, ...result })
@@ -115,7 +147,9 @@ export function pantryScanRoutes(app: FastifyInstance) {
     }
     queue = queue.then(async () => {
       try {
-        finish({ ingredients: pantryFromScan(await recognize(photo, prompt), known) })
+        const phase = (to: 'reading' | 'writing') => { if (!scans.get(id)?.done) scans.set(id, { userId, done: false, phase: to }) }
+        phase('reading')
+        finish({ ingredients: pantryFromScan(await recognize(photo, prompt, () => phase('writing')), known) })
       } catch (err) {
         req.log.warn({ err }, 'pantry scan failed')
         finish({ error: (err as Error).message === 'modelMissing' ? 'scanModelMissing' : 'scanFailed' })
@@ -129,7 +163,7 @@ export function pantryScanRoutes(app: FastifyInstance) {
   app.get('/api/pantry/scan/:id', async (req) => {
     const scan = scans.get(idFrom(req.params))
     if (!scan || scan.userId !== req.user.id) throw new HttpError(404, 'notFound')
-    if (!scan.done) return { done: false }
+    if (!scan.done) return { done: false, phase: scan.phase }
     if (scan.error) throw new HttpError(502, scan.error)
     return { done: true, ingredients: scan.ingredients }
   })

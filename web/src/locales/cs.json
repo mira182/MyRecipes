@@ -39,7 +39,7 @@
     "excludeHint": "Porovnávají se jen názvy ingrediencí. Pokud máte alergii, vždy zkontrolujte celý recept.",
     "pantry": "Mám doma",
     "pantryHint": "Nejdříve se zobrazí recepty, pro které máte nejvíce ingrediencí. Ingredience, které se nepočítají do kalorií, například voda nebo sůl, se neberou v úvahu.",
-    "scan": "Vyfotit, co mám doma", "scanning": "Prohlížím fotku. Může to trvat několik minut, nechte tuto stránku otevřenou.", "scanNothing": "Na fotce nejsou žádné nové ingredience.",
+    "scan": "Vyfotit, co mám doma", "scanPhase": { "waiting": "Odesílám fotku…", "reading": "Prohlížím fotku. Může to trvat několik minut, nechte tuto stránku otevřenou.", "writing": "Skoro hotovo: píšu seznam…" }, "scanMinutes_one": "(zatím {{count}} min)", "scanMinutes_few": "(zatím {{count}} min)", "scanMinutes_many": "(zatím {{count}} min)", "scanMinutes_other": "(zatím {{count}} min)", "scanNothing": "Na fotce nejsou žádné nové ingredience.",
     "scanAdded_one": "Z fotky přidána {{count}} ingredience. Odeberte ty, které nesedí.", "scanAdded_few": "Z fotky přidány {{count}} ingredience. Odeberte ty, které nesedí.", "scanAdded_many": "Z fotky přidáno {{count}} ingredience. Odeberte ty, které nesedí.", "scanAdded_other": "Z fotky přidáno {{count}} ingrediencí. Odeberte ty, které nesedí.",
     "match": "Ingredience, které máte: {{have}} z {{needed}}", "clear": "Vymazat filtry"
   },

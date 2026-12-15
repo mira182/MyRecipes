@@ -1,4 +1,6 @@
 import { spawnSync } from 'node:child_process'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import pg from 'pg'
@@ -588,22 +590,30 @@ describe('API', () => {
     expect((await client().upload('/api/pantry/scan', photo, 'image/jpeg', 'POST')).status).toBe(401)
     expect((await scan(photo)).body).toEqual({ error: 'scanNotSetUp' })
 
-    vi.stubEnv('OLLAMA_URL', 'http://ollama.test:11434/')
+    // A stand-in for Ollama, answering like it does: one JSON object per line, the answer split up.
     const sent: any[] = []
     let answer = 200
-    const realFetch = globalThis.fetch
-    vi.stubGlobal('fetch', async (url: string | URL | Request, init?: RequestInit) => {
-      if (!String(url).startsWith('http://ollama.test:11434/')) return realFetch(url, init)
-      expect(String(url)).toBe('http://ollama.test:11434/api/chat')
-      sent.push(JSON.parse(String(init?.body)))
-      const content = JSON.stringify({ ingredients: ['vejce', 'Mouky', 'mléko', 'mléko', ' '] })
-      return new Response(JSON.stringify({ message: { role: 'assistant', content } }), { status: answer })
+    const ollama = createServer((req, res) => {
+      let body = ''
+      req.on('data', (chunk) => { body += chunk })
+      req.on('end', () => {
+        expect(req.url).toBe('/api/chat')
+        sent.push(JSON.parse(body))
+        const content = JSON.stringify({ ingredients: ['vejce', 'Mouky', 'mléko', 'mléko', ' '] })
+        res.writeHead(answer, { 'content-type': 'application/x-ndjson' })
+        for (const [i, part] of [content.slice(0, 10), content.slice(10), ''].entries()) {
+          res.write(`${JSON.stringify({ message: { role: 'assistant', content: part }, done: i === 2 })}\n`)
+        }
+        res.end()
+      })
     })
+    await new Promise<void>((resolve) => ollama.listen(0, '127.0.0.1', resolve))
+    vi.stubEnv('OLLAMA_URL', `http://127.0.0.1:${(ollama.address() as AddressInfo).port}/`)
     try {
       const started = await scan(photo)
       expect(started.status).toBe(200)
       expect(await result(started.body.id)).toMatchObject({ status: 200, body: { done: true, ingredients: ['Vejce', 'mouka', 'mléko'] } })
-      expect(sent[0]).toMatchObject({ model: 'qwen3-vl:2b-instruct', stream: false, format: { type: 'object' } })
+      expect(sent[0]).toMatchObject({ model: 'qwen3-vl:2b-instruct', stream: true, format: { type: 'object' } })
       expect(sent[0].messages[0].images).toHaveLength(1)
       expect(sent[0].messages[0].content).toContain('Vejce')
       // Other people can't see the result.
@@ -614,8 +624,8 @@ describe('API', () => {
       expect(await result(missing.body.id)).toMatchObject({ status: 502, body: { error: 'scanModelMissing' } })
       expect((await scan(Buffer.from('not a photo'))).body).toEqual({ error: 'imageInvalid' })
     } finally {
-      vi.unstubAllGlobals()
       vi.unstubAllEnvs()
+      ollama.close()
     }
   })
 
