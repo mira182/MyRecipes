@@ -147,13 +147,20 @@ or quality, edit `server/src/images.ts`; this affects only new uploads.
 ## Camera scan: what I have at home
 
 Under **Filters**, **Take a photo of what I have** opens the phone's camera (or picks a photo on a computer).
-The server sends the photo to Claude together with the ingredient names from your recipes, and the names
-it finds are added to **I have at home**, where you can remove wrong ones or type missed ones.
-`rankByPantry` in `shared/src/search.ts` then ranks the recipes.
+A free vision model running at home looks at the photo with the ingredient names from your recipes, and the
+names it finds are added to **I have at home**, where you can remove wrong ones or type missed ones.
+`rankByPantry` in `shared/src/search.ts` then ranks the recipes. Nothing is paid for and the photo never
+leaves your network or gets stored.
 
-To turn it on, set `ANTHROPIC_API_KEY` in `.env` (from https://platform.claude.com) and restart. The key stays
-on the server; the photo is shrunk, sent and not stored. A scan costs about 1 cent with the default model;
-set `SCAN_MODEL=claude-sonnet-5-5` for a cheaper one. The code is in `server/src/pantryScan.ts`.
+To turn it on, add two lines to `.env` and run the deploy again (on the NAS, `sudo docker compose up -d`):
+
+    COMPOSE_PROFILES=autodeploy,scan
+    OLLAMA_URL=http://ollama:11434
+
+This starts [Ollama](https://ollama.com) beside the app. The app downloads the model, about 3 GB, the first
+time it starts. A scan needs about 4 GB of free memory and, without a graphics card, can take a few
+minutes; the memory is freed 5 minutes after the last scan. `SCAN_MODEL=qwen3-vl:2b-instruct` is faster
+and less accurate. The code is in `server/src/pantryScan.ts`.
 
 ## Develop
 

@@ -24,7 +24,8 @@ setting() {
 }
 if [ -n "$image" ]; then
   setting APP_IMAGE "$image"
-  setting COMPOSE_PROFILES autodeploy
+  # Keeps the camera scan's model running if it was turned on.
+  if grep -q '^COMPOSE_PROFILES=.*scan' .env; then setting COMPOSE_PROFILES autodeploy,scan; else setting COMPOSE_PROFILES autodeploy; fi
 fi
 
 if docker compose version >/dev/null 2>&1; then dc='docker compose'; else dc='docker-compose'; fi

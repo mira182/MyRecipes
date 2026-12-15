@@ -576,30 +576,42 @@ describe('API', () => {
     expect((await owner.call('POST', '/api/recipes', recipe({ ingredients }))).status).toBe(200)
     const photo = await sharp({ create: { width: 64, height: 48, channels: 3, background: '#c84' } }).jpeg().toBuffer()
     const scan = (payload: Buffer) => owner.upload('/api/pantry/scan', payload, 'image/jpeg', 'POST')
+    const result = async (id: string) => {
+      for (let i = 0; i < 50; i++) {
+        const res = await owner.call('GET', `/api/pantry/scan/${id}`)
+        if (res.status !== 200 || res.body.done) return res
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      }
+      throw new Error('The scan never finished')
+    }
 
     expect((await client().upload('/api/pantry/scan', photo, 'image/jpeg', 'POST')).status).toBe(401)
-    expect((await scan(photo)).body).toEqual({ error: 'scanKeyMissing' })
+    expect((await scan(photo)).body).toEqual({ error: 'scanNotSetUp' })
 
-    vi.stubEnv('ANTHROPIC_API_KEY', 'test-key')
+    vi.stubEnv('OLLAMA_URL', 'http://ollama.test:11434/')
     const sent: any[] = []
+    let answer = 200
     const realFetch = globalThis.fetch
     vi.stubGlobal('fetch', async (url: string | URL | Request, init?: RequestInit) => {
-      if (!String(url).startsWith('https://api.anthropic.com/')) return realFetch(url, init)
+      if (!String(url).startsWith('http://ollama.test:11434/')) return realFetch(url, init)
+      expect(String(url)).toBe('http://ollama.test:11434/api/chat')
       sent.push(JSON.parse(String(init?.body)))
-      const text = JSON.stringify({ ingredients: ['vejce', 'Mouky', 'mléko', 'mléko', ' '] })
-      return new Response(JSON.stringify({
-        id: 'msg_test', type: 'message', role: 'assistant', model: 'claude-opus-5-5', stop_reason: 'end_turn',
-        stop_sequence: null, content: [{ type: 'text', text }], usage: { input_tokens: 1, output_tokens: 1 },
-      }), { headers: { 'content-type': 'application/json' } })
+      const content = JSON.stringify({ ingredients: ['vejce', 'Mouky', 'mléko', 'mléko', ' '] })
+      return new Response(JSON.stringify({ message: { role: 'assistant', content } }), { status: answer })
     })
     try {
-      const res = await scan(photo)
-      expect(res.status).toBe(200)
-      expect(res.body).toEqual({ ingredients: ['Vejce', 'mouka', 'mléko'] })
-      const content = sent[0].messages[0].content
-      expect(content[0]).toMatchObject({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg' } })
-      expect(content[1].text).toContain('\nVejce\n')
-      expect(content[1].text).toContain('\nmouka')
+      const started = await scan(photo)
+      expect(started.status).toBe(200)
+      expect(await result(started.body.id)).toMatchObject({ status: 200, body: { done: true, ingredients: ['Vejce', 'mouka', 'mléko'] } })
+      expect(sent[0]).toMatchObject({ model: 'qwen3-vl:4b-instruct', stream: false, format: { type: 'object' } })
+      expect(sent[0].messages[0].images).toHaveLength(1)
+      expect(sent[0].messages[0].content).toContain('Vejce')
+      // Other people can't see the result.
+      expect((await ben.call('GET', `/api/pantry/scan/${started.body.id}`)).status).toBe(404)
+
+      answer = 404
+      const missing = await scan(photo)
+      expect(await result(missing.body.id)).toMatchObject({ status: 502, body: { error: 'scanModelMissing' } })
       expect((await scan(Buffer.from('not a photo'))).body).toEqual({ error: 'imageInvalid' })
     } finally {
       vi.unstubAllGlobals()

@@ -13,7 +13,8 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       REGISTRATION: ${REGISTRATION:-invite}
       USDA_API_KEY: ${USDA_API_KEY:-}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # The camera scan, with the scan profile below. Empty turns it off.
+      OLLAMA_URL: ${OLLAMA_URL:-}
       SCAN_MODEL: ${SCAN_MODEL:-}
       # The HTTPS address people open, if a proxy changes the Host header.
       APP_ORIGIN: ${APP_ORIGIN:-}
@@ -44,6 +45,17 @@ services:
     ports: ["80:80", "443:443"]
     volumes: ["caddydata:/data"]
 
+  # Optional, for the camera scan: add scan to COMPOSE_PROFILES and set OLLAMA_URL=http://ollama:11434
+  # in .env. A free vision model that runs here; the app downloads it (about 3 GB) when it starts.
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [scan]
+    restart: unless-stopped
+    environment:
+      # Frees the memory 5 minutes after the last scan.
+      OLLAMA_KEEP_ALIVE: 5m
+    volumes: ["ollamadata:/root/.ollama"]
+
   # Only on the NAS (COMPOSE_PROFILES=autodeploy in .env): every 5 minutes, installs the newest
   # image from GitHub if there is one. It restarts only the app; the database keeps running.
   updater:
@@ -55,4 +67,4 @@ services:
     entrypoint: ["sh", "-c"]
     command: ["while true; do docker compose pull -q app && docker compose up -d --no-deps app; sleep 300; done"]
 
-volumes: { dbdata: {}, caddydata: {} }
+volumes: { dbdata: {}, caddydata: {}, ollamadata: {} }

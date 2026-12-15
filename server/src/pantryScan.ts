@@ -1,31 +1,39 @@
-import Anthropic from '@anthropic-ai/sdk'
-import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
+import { randomUUID } from 'node:crypto'
 import { pantryFromScan } from '@myrecipes/shared'
-import type { FastifyInstance } from 'fastify'
+import type { FastifyBaseLogger, FastifyInstance } from 'fastify'
 import sharp from 'sharp'
 import { z } from 'zod'
 import { pool } from './db.ts'
-import { HttpError } from './http.ts'
+import { HttpError, idFrom } from './http.ts'
 import { MAX_IMAGE_BYTES } from './images.ts'
 import { VISIBLE } from './recipes.ts'
 
 /**
- * The camera "what I have at home" scan. The photo goes from the phone to this server and on to
- * Claude, so the API key never reaches the phone. Nothing is stored: the photo is dropped after the
- * answer. Set ANTHROPIC_API_KEY to turn it on; SCAN_MODEL picks another Claude model.
+ * The camera "what I have at home" scan, with a free vision model that runs at home in Ollama
+ * (the `scan` profile in compose.yml). Nothing leaves the home network and the photo is not stored.
+ *
+ * On a NAS without a graphics card a scan can take a few minutes, longer than proxies wait for an
+ * answer. So POST starts a scan and returns its id, and the web app asks GET for the result.
+ * Scans run one at a time, to keep memory use low.
  */
-const DEFAULT_MODEL = 'claude-opus-5-5'
-// Claude sees at most about this many pixels on the long side, so a bigger photo only costs more.
-const LONGEST_SIDE = 1568
-// The user's own ingredient names, so the answer matches their recipes. Enough for a big collection.
-const MOST_KNOWN = 800
+const ollamaUrl = () => process.env.OLLAMA_URL?.replace(/\/+$/, '') ?? ''
+const model = () => process.env.SCAN_MODEL || 'qwen3-vl:4b-instruct'
+// Fewer pixels make a scan much faster on a CPU, and are still enough to tell foods apart.
+const LONGEST_SIDE = 1024
+// The person's most used ingredient names, so the answer matches their recipes. Kept short, as a
+// long prompt slows a small model down.
+const MOST_KNOWN = 150
+const MOST_WAITING = 5
+const KEEP_RESULT_MS = 10 * 60_000
+const SCAN_TIMEOUT_MS = 10 * 60_000
 
-const Answer = z.object({
-  ingredients: z.array(z.string()).describe('Each food or ingredient seen, one short name each'),
-})
+type Scan = { userId: string; done: false } | { userId: string; done: true; ingredients?: string[]; error?: string }
+const scans = new Map<string, Scan>()
+let queue: Promise<unknown> = Promise.resolve()
+let waiting = 0
 
-let client: Anthropic | null = null
-const claude = () => (client ??= new Anthropic({ timeout: 60_000, maxRetries: 1 }))
+const Answer = z.object({ ingredients: z.array(z.string()) })
+const ANSWER_SCHEMA = z.toJSONSchema(Answer)
 
 async function shrink(upload: Buffer): Promise<Buffer> {
   try {
@@ -48,45 +56,80 @@ export function scanPrompt(known: string[], language: string): string {
   const languageName = language === 'en' ? 'English' : 'Czech'
   return [
     'This photo shows food at someone\'s home: a fridge, a pantry shelf or a kitchen counter.',
-    'List the foods and cooking ingredients you can actually see, so recipes can be suggested from them.',
-    '- One short ingredient name each, such as "eggs" or "cheddar", not brands or package sizes.',
-    '- Skip containers whose contents you cannot tell, and things that are not food.',
-    '- Do not guess what might be behind other things.',
+    'List the foods and cooking ingredients you can actually see.',
+    'Give one short ingredient name each, such as "eggs" or "cheese", without brands or amounts.',
+    'Leave out containers whose contents you cannot tell, and things that are not food.',
     known.length
-      ? `- When one of these names from the person's recipes fits, use it exactly as written; otherwise write the name in ${languageName}:\n${known.join('\n')}`
-      : `- Write the names in ${languageName}.`,
+      ? `When one of these names fits, use it exactly as written. Otherwise write the name in ${languageName}.\n${known.join(', ')}`
+      : `Write the names in ${languageName}.`,
+    'Answer with JSON: {"ingredients": ["..."]}',
   ].join('\n')
+}
+
+async function recognize(photo: Buffer, prompt: string): Promise<string[]> {
+  const res = await fetch(`${ollamaUrl()}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(SCAN_TIMEOUT_MS),
+    body: JSON.stringify({
+      model: model(), stream: false, format: ANSWER_SCHEMA, options: { temperature: 0 },
+      messages: [{ role: 'user', content: prompt, images: [photo.toString('base64')] }],
+    }),
+  })
+  if (res.status === 404) throw new Error('modelMissing')
+  if (!res.ok) throw new Error(`Ollama answered ${res.status}`)
+  const data = await res.json() as { message?: { content?: string } }
+  return Answer.parse(JSON.parse(data.message?.content ?? '')).ingredients
+}
+
+/** Downloads the model when the server starts, so the first scan doesn't have to. Several GB, once. */
+export async function prepareScanModel(log: FastifyBaseLogger) {
+  if (!ollamaUrl()) return
+  try {
+    const res = await fetch(`${ollamaUrl()}/api/pull`, {
+      method: 'POST', body: JSON.stringify({ model: model(), stream: false }), signal: AbortSignal.timeout(60 * 60_000),
+    })
+    if (!res.ok) throw new Error(`Ollama answered ${res.status}`)
+    log.info(`Scan model ${model()} is ready`)
+  } catch (err) {
+    log.warn({ err }, `Couldn't download the scan model ${model()}`)
+  }
 }
 
 export function pantryScanRoutes(app: FastifyInstance) {
   const upload = { bodyLimit: MAX_IMAGE_BYTES, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }
   app.post('/api/pantry/scan', upload, async (req) => {
-    if (!process.env.ANTHROPIC_API_KEY) throw new HttpError(503, 'scanKeyMissing')
+    if (!ollamaUrl()) throw new HttpError(503, 'scanNotSetUp')
     if (!Buffer.isBuffer(req.body)) throw new HttpError(400, 'imageInvalid')
+    if (waiting >= MOST_WAITING) throw new HttpError(429, 'scanBusy')
     const [photo, known] = await Promise.all([shrink(req.body), knownNames(req.user.id)])
-    let response
-    try {
-      response = await claude().beta.messages.parse({
-        model: process.env.SCAN_MODEL || DEFAULT_MODEL,
-        max_tokens: 4000,
-        output_config: { effort: 'low', format: betaZodOutputFormat(Answer) },
-        // If the model declines, the API retries on another model instead of failing the scan.
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
-        messages: [{
-          role: 'user',
-          content: [
-            { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: photo.toString('base64') } },
-            { type: 'text', text: scanPrompt(known, req.user.language ?? 'cs') },
-          ],
-        }],
-      })
-    } catch (err) {
-      req.log.warn({ err }, 'pantry scan failed')
-      if (err instanceof Anthropic.RateLimitError) throw new HttpError(429, 'scanBusy')
-      throw new HttpError(502, 'scanFailed')
+    const id = randomUUID()
+    const userId = req.user.id
+    const prompt = scanPrompt(known, req.user.language ?? 'cs')
+    scans.set(id, { userId, done: false })
+    waiting++
+    const finish = (result: Omit<Extract<Scan, { done: true }>, 'userId' | 'done'>) => {
+      scans.set(id, { userId, done: true, ...result })
+      setTimeout(() => scans.delete(id), KEEP_RESULT_MS).unref()
     }
-    if (response.stop_reason === 'refusal' || !response.parsed_output) throw new HttpError(502, 'scanFailed')
-    return { ingredients: pantryFromScan(response.parsed_output.ingredients, known) }
+    queue = queue.then(async () => {
+      try {
+        finish({ ingredients: pantryFromScan(await recognize(photo, prompt), known) })
+      } catch (err) {
+        req.log.warn({ err }, 'pantry scan failed')
+        finish({ error: (err as Error).message === 'modelMissing' ? 'scanModelMissing' : 'scanFailed' })
+      } finally {
+        waiting--
+      }
+    })
+    return { id }
+  })
+
+  app.get('/api/pantry/scan/:id', async (req) => {
+    const scan = scans.get(idFrom(req.params))
+    if (!scan || scan.userId !== req.user.id) throw new HttpError(404, 'notFound')
+    if (!scan.done) return { done: false }
+    if (scan.error) throw new HttpError(502, scan.error)
+    return { done: true, ingredients: scan.ingredients }
   })
 }
