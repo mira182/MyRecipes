@@ -435,4 +435,15 @@ describe('sauceLinks', () => {
     const both = [sauce('other', null, 'yogurt', 'dill'), sauce('own', 'https://youtu.be/x', 'yogurt', 'dill', 'salt')]
     expect(sauceLinks(dish, both)).toEqual([null, null, 'own'])
   })
+  it('follows links set by hand, to a recipe or to none', () => {
+    const own = sauce('own', 'https://youtu.be/x', 'yogurt', 'dill', 'salt')
+    const other = { ...sauce('other', null, 'pesto'), category: 'salad' as const }
+    const linked = (sauceLinks: { section: string; sauceId: string | null }[]) => sauceLinks.length
+      ? { ...dish, sauceLinks } : dish
+    expect(sauceLinks(linked([{ section: 'Dip:', sauceId: null }]), [own])).toEqual([null, null, null])
+    expect(sauceLinks(linked([{ section: 'Dip:', sauceId: 'other' }]), [own, other])).toEqual([null, null, 'other'])
+    // A sauce linked by hand to one part isn't matched to another.
+    expect(sauceLinks(linked([{ section: 'Omáčka:', sauceId: 'own' }]), [own])).toEqual([null, 'own', null])
+    expect(sauceLinks(linked([{ section: 'Gone:', sauceId: 'other' }]), [own])).toEqual([null, null, 'own'])
+  })
 })

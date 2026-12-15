@@ -42,6 +42,18 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
   const all = useRecipes().data ?? []
   const sauces = sauceLinks(original, all)
   const sauceOf = (n: number) => { const id = sauces[n]; return id ? all.find((r) => r.id === id) : undefined }
+  // The owner can correct a wrong link, or add a missing one, for each part with a heading.
+  const [linking, setLinking] = useState<number | null>(null)
+  const automatic = sauceLinks({ ...original, sauceLinks: [] }, all)
+  const sections = bySection(original.ingredients).map((g) => g.section)
+  async function setSauce(n: number, choice: string) {
+    const section = sections[n]!
+    const url = `/recipes/${original.id}/sauce-link`
+    const ok = await action.run(() => choice === AUTO
+      ? api('DELETE', `${url}?${new URLSearchParams({ section })}`)
+      : api('PUT', url, { section, sauceId: choice === NONE ? null : choice }), 'recipes')
+    if (ok) setLinking(null)
+  }
 
   const servings = input && input > 0 && input <= 1000 ? input : recipe.servings
   const factor = servings / recipe.servings
@@ -193,7 +205,17 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
           {bySection(recipe.ingredients).map((group, n) => (
             <div className="stack-s" key={n}>
               {group.section && (
-                <h3 className="section-title">{group.section}<SauceLink sauce={sauceOf(n)} /></h3>
+                <h3 className="section-title">
+                  {group.section}<SauceLink sauce={sauceOf(n)} />
+                  {original.ownerId === user.id && (
+                    <> <button className="quiet sauce-edit" aria-expanded={linking === n}
+                      onClick={() => setLinking(linking === n ? null : n)}>{t('recipe.sauceEdit')}</button></>
+                  )}
+                </h3>
+              )}
+              {linking === n && (
+                <SaucePicker recipe={original} all={all} section={sections[n]!} automatic={automatic[n] ?? null}
+                  disabled={action.busy} onPick={(choice) => setSauce(n, choice)} />
               )}
               <ul className="lines">
                 {group.items.map((i, index) => (
@@ -271,5 +293,32 @@ function SauceLink({ sauce }: { sauce: Recipe | undefined }) {
     <> <Link className="sauce-link" to={`/recipes/${sauce.id}`} title={title} aria-label={t('recipe.sauceLink', { title })}>
       {t('recipe.sauceRecipe')} →
     </Link></>
+  )
+}
+
+const AUTO = 'auto'
+const NONE = 'none'
+
+/** Picks the recipe a part of the ingredients links to: the automatic match, none, or any other recipe. */
+function SaucePicker({ recipe, all, section, automatic, disabled, onPick }: {
+  recipe: Recipe; all: Recipe[]; section: string; automatic: string | null; disabled: boolean; onPick: (choice: string) => void
+}) {
+  const { t } = useTranslation()
+  const shown = useShownRecipe()
+  const manual = recipe.sauceLinks.find((l) => l.section === section)
+  const value = !manual ? AUTO : manual.sauceId ?? NONE
+  const others = all.filter((r) => r.id !== recipe.id)
+  const title = (id: string | null) => { const r = id && all.find((x) => x.id === id); return r ? shown(r).title : '' }
+  const option = (r: Recipe) => <option key={r.id} value={r.id}>{shown(r).title}</option>
+  return (
+    <label className="stack-s small">
+      <span>{t('recipe.sauceChoose')}</span>
+      <select value={value} disabled={disabled} onChange={(e) => onPick(e.target.value)}>
+        <option value={AUTO}>{automatic ? t('recipe.sauceAutomaticIs', { title: title(automatic) }) : t('recipe.sauceAutomaticNone')}</option>
+        <option value={NONE}>{t('recipe.sauceNone')}</option>
+        <optgroup label={t('categories.sauce')}>{others.filter((r) => r.category === 'sauce').map(option)}</optgroup>
+        <optgroup label={t('recipe.sauceOther')}>{others.filter((r) => r.category !== 'sauce').map(option)}</optgroup>
+      </select>
+    </label>
   )
 }
