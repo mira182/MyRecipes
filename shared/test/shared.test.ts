@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   addDays, autoTags, bySection, categoryFromOpenFoodFacts, categoryFromUsda, convertText, displayAmount, EMPTY_FILTER, filterRecipes,
   generatePlan, groupShopping, guessFoodCategory, inCalorieFreeList, isValidBarcode, parseIngredient, parseNumber,
-  rankByPantry, recipeNutrition, sameWord, scaleAmount, scaleText, sortRecipes, stepIngredients, stepTimers, tagsByLastUse, withAutoTags, type Food, type Ingredient, type Recipe,
+  rankByPantry, recipeNutrition, sameWord, sauceLinks, scaleAmount, scaleText, sortRecipes, stepIngredients, stepTimers, tagsByLastUse, withAutoTags, type Food, type Ingredient, type Recipe,
 } from '../src/index.ts'
 
 const food = (over: Partial<Food> = {}): Food => ({
@@ -405,5 +405,34 @@ describe('shopping groups', () => {
   it('puts herbs and salt with the spices, but bell peppers with the vegetables', () => {
     expect(['petržel', 'jemná mořská sůl', 'fresh dill', 'red bell pepper'].map(guessFoodCategory))
       .toEqual(['spices', 'spices', 'spices', 'vegetables'])
+  })
+})
+
+describe('sauceLinks', () => {
+  const part = (section: string, ...names: string[]) => names.map((name) => ({ name, section }))
+  const dish = {
+    id: 'dish', sourceUrl: 'https://youtu.be/x',
+    ingredients: [...part('', 'chicken breast', 'rice'), ...part('Omáčka:', 'cottage', 'gochujang', 'honey', 'garlic'),
+      ...part('Dip:', 'yogurt', 'dill')],
+  }
+  const sauce = (id: string, sourceUrl: string | null, ...names: string[]) =>
+    ({ id, category: 'sauce' as const, sourceUrl, ingredients: names.map((name) => ({ name })) })
+  it('links the part a sauce from the same link was made from', () => {
+    expect(sauceLinks(dish, [sauce('s', 'https://youtu.be/x', 'cottage cheese', 'gochujang', 'honey', 'garlic clove')]))
+      .toEqual([null, 's', null])
+  })
+  it('links other sauces only when they match closely both ways', () => {
+    expect(sauceLinks(dish, [sauce('close', null, 'cottage', 'gochujang', 'honey', 'garlic')])).toEqual([null, 'close', null])
+    expect(sauceLinks(dish, [sauce('loose', null, 'garlic', 'honey', 'tomatoes', 'basil')])).toEqual([null, null, null])
+    expect(sauceLinks(dish, [sauce('bigger', null, 'yogurt', 'dill', 'cucumber', 'garlic', 'lemon')])).toEqual([null, null, null])
+  })
+  it('never links the dish itself, recipes that aren\'t sauces, or parts without a heading', () => {
+    const notSauce = { ...sauce('salad', 'https://youtu.be/x', 'yogurt', 'dill'), category: 'salad' as const }
+    expect(sauceLinks(dish, [notSauce, sauce('dish', 'https://youtu.be/x', 'yogurt', 'dill')])).toEqual([null, null, null])
+    expect(sauceLinks(dish, [sauce('main', 'https://youtu.be/x', 'chicken breast', 'rice')])).toEqual([null, null, null])
+  })
+  it('prefers the sauce from the same link', () => {
+    const both = [sauce('other', null, 'yogurt', 'dill'), sauce('own', 'https://youtu.be/x', 'yogurt', 'dill', 'salt')]
+    expect(sauceLinks(dish, both)).toEqual([null, null, 'own'])
   })
 })

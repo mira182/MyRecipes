@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
-import { bySection, recipeNutrition, scaleAmount, scaleText, toShoppingItems, translateRecipe, type Nutrition, type Recipe } from '@myrecipes/shared'
+import {
+  bySection, recipeNutrition, sauceLinks, scaleAmount, scaleText, toShoppingItems, translateRecipe, type Nutrition, type Recipe,
+} from '@myrecipes/shared'
 import { api, notifyUndo, useAction, useRecipes, useShownRecipe, useUser } from '../api.ts'
 import { notify } from '../notifications.tsx'
 import { CookingMode } from '../CookingMode.tsx'
@@ -35,6 +37,11 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
   const [input, setInput] = useState<number | null>(recipe.servings)
   const [planning, setPlanning] = useState(false)
   const [cooking, setCooking] = useState(false)
+  // Sauces saved as recipes of their own, linked from their part of the ingredients. Matched on the
+  // original texts; a translation keeps the same parts, so the groups line up.
+  const all = useRecipes().data ?? []
+  const sauces = sauceLinks(original, all)
+  const sauceOf = (n: number) => { const id = sauces[n]; return id ? all.find((r) => r.id === id) : undefined }
 
   const servings = input && input > 0 && input <= 1000 ? input : recipe.servings
   const factor = servings / recipe.servings
@@ -185,7 +192,9 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
           </div>
           {bySection(recipe.ingredients).map((group, n) => (
             <div className="stack-s" key={n}>
-              {group.section && <h3 className="section-title">{group.section}</h3>}
+              {group.section && (
+                <h3 className="section-title">{group.section}<SauceLink sauce={sauceOf(n)} /></h3>
+              )}
               <ul className="lines">
                 {group.items.map((i, index) => (
                   <li className="ingredient" key={index}>
@@ -250,4 +259,17 @@ const ICONS = {
   cart: 'M2 2.5h2l2.7 12.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L22 7.5H5.2M8 21a1 1 0 1 0 0-.01M19 21a1 1 0 1 0 0-.01',
   plan: 'M8 2v4M16 2v4M21 13V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8M3 10h18M16 19h6M19 16v6',
   ...ICON_PATHS,
+}
+
+/** After a part of the ingredients, such as "Omáčka:", a link to the sauce saved as a recipe of its own. */
+function SauceLink({ sauce }: { sauce: Recipe | undefined }) {
+  const { t } = useTranslation()
+  const shown = useShownRecipe()
+  if (!sauce) return null
+  const title = shown(sauce).title
+  return (
+    <> <Link className="sauce-link" to={`/recipes/${sauce.id}`} title={title} aria-label={t('recipe.sauceLink', { title })}>
+      {t('recipe.sauceRecipe')} →
+    </Link></>
+  )
 }

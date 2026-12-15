@@ -328,3 +328,5 @@ dialog.cooking:not([open]) { display: none; }
 .rate-slot .rate-left { left: 0; }
 .rate-slot .rate-right { right: 0; }
 .rate-slot button:focus-visible { outline: 2px solid var(--color-link); outline-offset: 1px; }
+/* "Recipe →" after a sauce's part of the ingredients, leading to the sauce saved as its own recipe. */
+.sauce-link { font-size: 0.9rem; font-weight: 600; margin-left: 0.4rem; white-space: nowrap; }
