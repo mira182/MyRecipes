@@ -351,6 +351,15 @@ describe('favourites and cooking', () => {
     expect(ids('recentlyCooked')).toEqual(['c', 'b', 'a', 'd'])
     expect(ids('newest')).toEqual(['a', 'c', 'd', 'b'])
   })
+  it('sorts by the average rating, then by how many rated, leaving unrated recipes last', () => {
+    const rated = [
+      recipe({ id: 'none', title: 'A', rating: null, ratingCount: 0 }),
+      recipe({ id: 'few', title: 'B', rating: 4.5, ratingCount: 1 }),
+      recipe({ id: 'low', title: 'C', rating: 2, ratingCount: 3 }),
+      recipe({ id: 'many', title: 'D', rating: 4.5, ratingCount: 4 }),
+    ]
+    expect(sortRecipes(rated, 'bestRated').map((r) => r.id)).toEqual(['many', 'few', 'low', 'none'])
+  })
   it('filters by favourites', () => {
     expect(filterRecipes(list, { ...EMPTY_FILTER, favourites: true }, 'me').map((r) => r.id)).toEqual(['a'])
   })

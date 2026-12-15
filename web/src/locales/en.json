@@ -32,7 +32,7 @@
     "maxMinutes": "Max. minutes", "owner": "Whose recipes",
     "owners": { "all": "All", "mine": "Mine", "household": "Shared with the household" },
     "tags": "Has all these tags", "quickTags": "Tags", "favourites": "★ Favourites", "bookmarks": "🔖 To try", "sort": "Sort by",
-    "sorts": { "name": "Name", "notCookedLately": "Not cooked lately", "recentlyCooked": "Recently cooked", "newest": "Recently changed" },
+    "sorts": { "name": "Name", "bestRated": "Best rated", "notCookedLately": "Not cooked lately", "recentlyCooked": "Recently cooked", "newest": "Recently changed" },
     "include": "Contains these ingredients", "exclude": "Doesn't contain",
     "excludeHint": "This only compares ingredient names. If you have an allergy, always check the full recipe.",
     "pantry": "I have at home",

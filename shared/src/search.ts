@@ -23,19 +23,23 @@ export const EMPTY_FILTER: RecipeFilter = {
   maxKcal: null, maxMinutes: null, owner: 'all', favourites: false, bookmarks: false,
 }
 
-export const RECIPE_SORTS = ['name', 'notCookedLately', 'recentlyCooked', 'newest'] as const
+export const RECIPE_SORTS = ['name', 'bestRated', 'notCookedLately', 'recentlyCooked', 'newest'] as const
 export type RecipeSort = (typeof RECIPE_SORTS)[number]
 
 /**
+ * `bestRated` goes by the average rating, the most ratings first among equals, then recipes nobody rated.
  * `notCookedLately` starts with recipes never cooked, then those cooked longest ago, so it suggests
  * what to make next. `recentlyCooked` lists cooked recipes newest first, then the rest. `newest`
  * means the most recently changed. Ties, and `name`, go by title.
  */
-export function sortRecipes<R extends Pick<Recipe, 'title' | 'lastCooked' | 'updatedAt'>>(recipes: R[], sort: RecipeSort): R[] {
+export function sortRecipes<R extends Pick<Recipe, 'title' | 'lastCooked' | 'updatedAt' | 'rating' | 'ratingCount'>>(
+  recipes: R[], sort: RecipeSort,
+): R[] {
   const time = (value: string | null) => (value == null ? null : Date.parse(value) || 0)
   const byTitle = (a: R, b: R) => a.title.localeCompare(b.title)
   const compare: Record<RecipeSort, (a: R, b: R) => number> = {
     name: () => 0,
+    bestRated: (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || (b.ratingCount ?? 0) - (a.ratingCount ?? 0),
     notCookedLately: (a, b) => (time(a.lastCooked) ?? -Infinity) - (time(b.lastCooked) ?? -Infinity) || 0,
     recentlyCooked: (a, b) => (time(b.lastCooked) ?? -Infinity) - (time(a.lastCooked) ?? -Infinity) || 0,
     newest: (a, b) => (time(b.updatedAt) ?? 0) - (time(a.updatedAt) ?? 0),
