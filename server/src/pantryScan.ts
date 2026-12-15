@@ -26,10 +26,16 @@ const LONGEST_SIDE = 768
 // long prompt slows a small model down.
 const MOST_KNOWN = 150
 const MOST_WAITING = 5
-const KEEP_RESULT_MS = 30 * 60_000
+// The result waits this long for the person to come back to the app.
+const KEEP_RESULT_MS = 24 * 60 * 60_000
 const SCAN_TIMEOUT_MS = 30 * 60_000
 
-type Scan = { userId: string; done: false; phase: 'waiting' | 'reading' | 'writing' } | { userId: string; done: true; ingredients?: string[]; error?: string }
+type Phase = 'waiting' | 'reading' | 'writing'
+interface Scan { id: string; startedAt: string; done: boolean; phase?: Phase; ingredients?: string[]; error?: string }
+/**
+ * Each person's latest scan, so the app can pick it up whenever they come back to it, even after
+ * closing it. Kept in memory: a restart of the app forgets scans, which costs only a new photo.
+ */
 const scans = new Map<string, Scan>()
 let queue: Promise<unknown> = Promise.resolve()
 let waiting = 0
@@ -134,37 +140,41 @@ export function pantryScanRoutes(app: FastifyInstance) {
   app.post('/api/pantry/scan', upload, async (req) => {
     if (!ollamaUrl()) throw new HttpError(503, 'scanNotSetUp')
     if (!Buffer.isBuffer(req.body)) throw new HttpError(400, 'imageInvalid')
-    if (waiting >= MOST_WAITING) throw new HttpError(429, 'scanBusy')
-    const [photo, known] = await Promise.all([shrink(req.body), knownNames(req.user.id)])
-    const id = randomUUID()
     const userId = req.user.id
+    if (scans.get(userId)?.done === false) throw new HttpError(409, 'scanRunning')
+    if (waiting >= MOST_WAITING) throw new HttpError(429, 'scanBusy')
+    const [photo, known] = await Promise.all([shrink(req.body), knownNames(userId)])
+    const scan: Scan = { id: randomUUID(), startedAt: new Date().toISOString(), done: false, phase: 'waiting' }
+    scans.set(userId, scan)
     const prompt = scanPrompt(known, req.user.language ?? 'cs')
-    scans.set(id, { userId, done: false, phase: 'waiting' })
-    waiting++
-    const finish = (result: Omit<Extract<Scan, { done: true }>, 'userId' | 'done'>) => {
-      scans.set(id, { userId, done: true, ...result })
-      setTimeout(() => scans.delete(id), KEEP_RESULT_MS).unref()
+    // Changes the scan only while it is still the person's latest one.
+    const update = (change: Partial<Scan>) => {
+      if (scans.get(userId)?.id === scan.id) scans.set(userId, { ...scans.get(userId)!, ...change })
     }
+    waiting++
     queue = queue.then(async () => {
       try {
-        const phase = (to: 'reading' | 'writing') => { if (!scans.get(id)?.done) scans.set(id, { userId, done: false, phase: to }) }
-        phase('reading')
-        finish({ ingredients: pantryFromScan(await recognize(photo, prompt, () => phase('writing')), known) })
+        update({ phase: 'reading' })
+        const found = await recognize(photo, prompt, () => update({ phase: 'writing' }))
+        update({ done: true, phase: undefined, ingredients: pantryFromScan(found, known) })
       } catch (err) {
         req.log.warn({ err }, 'pantry scan failed')
-        finish({ error: (err as Error).message === 'modelMissing' ? 'scanModelMissing' : 'scanFailed' })
+        update({ done: true, phase: undefined, error: (err as Error).message === 'modelMissing' ? 'scanModelMissing' : 'scanFailed' })
       } finally {
         waiting--
+        setTimeout(() => { if (scans.get(userId)?.id === scan.id) scans.delete(userId) }, KEEP_RESULT_MS).unref()
       }
     })
-    return { id }
+    return scans.get(userId)
   })
 
-  app.get('/api/pantry/scan/:id', async (req) => {
-    const scan = scans.get(idFrom(req.params))
-    if (!scan || scan.userId !== req.user.id) throw new HttpError(404, 'notFound')
-    if (!scan.done) return { done: false, phase: scan.phase }
-    if (scan.error) throw new HttpError(502, scan.error)
-    return { done: true, ingredients: scan.ingredients }
+  /** The person's latest scan: running, or finished and not yet seen. */
+  app.get('/api/pantry/scan', async (req) => ({ scan: scans.get(req.user.id) ?? null }))
+
+  /** Called once the app has shown the result, so it isn't shown again. */
+  app.delete('/api/pantry/scan/:id', async (req) => {
+    const id = idFrom(req.params)
+    if (scans.get(req.user.id)?.id === id) scans.delete(req.user.id)
+    return { ok: true }
   })
 }

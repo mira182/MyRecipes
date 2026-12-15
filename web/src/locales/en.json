@@ -37,8 +37,8 @@
     "excludeHint": "This only compares ingredient names. If you have an allergy, always check the full recipe.",
     "pantry": "I have at home",
     "pantryHint": "Recipes that use the most of what you have come first. Ingredients not counted for calories, such as water or salt, are ignored.",
-    "scan": "Take a photo of what I have", "scanPhase": { "waiting": "Sending the photo…", "reading": "Looking at the photo. This can take several minutes, so keep this page open.", "writing": "Almost done: writing the list…" }, "scanMinutes_one": "({{count}} min so far)", "scanMinutes_other": "({{count}} min so far)", "scanNothing": "No new ingredients found in the photo.",
-    "scanAdded_one": "Added {{count}} ingredient from the photo. Remove any that are wrong.", "scanAdded_other": "Added {{count}} ingredients from the photo. Remove any that are wrong.",
+    "scan": "Take a photo of what I have", "scanPhase": { "waiting": "Sending the photo…", "reading": "Looking at the photo. This takes several minutes. You can leave the app; the result will be waiting when you come back.", "writing": "Almost done: writing the list…" }, "scanMinutes_one": "({{count}} min so far)", "scanMinutes_other": "({{count}} min so far)", "showRecipes": "Show recipes", "scanNothing": "The photo scan found no new ingredients.",
+    "scanAdded_one": "The photo scan added {{count}} ingredient to I have at home. Remove any that are wrong.", "scanAdded_other": "The photo scan added {{count}} ingredients to I have at home. Remove any that are wrong.",
     "match": "You have {{have}} of {{needed}} ingredients", "clear": "Clear filters"
   },
   "recipe": {
@@ -194,7 +194,7 @@
     "ownerOnly": "Only the household owner can do this.", "foodInUse": "A recipe uses this food, so it can't be deleted.",
     "searchFailed": "The food database isn't available. Try again later, or enter the values yourself.",
     "searchBusy": "Too many food searches. Wait a minute and try again.", "searchShort": "Enter at least 2 characters.",
-    "scanNotSetUp": "Photo scanning isn't turned on. See Camera scan in the README.", "scanModelMissing": "The scan model is still downloading. Try again in a few minutes.", "scanFailed": "The photo couldn't be read. Try again, or type the ingredients.", "scanBusy": "Too many photo scans. Wait a minute and try again.",
+    "scanNotSetUp": "Photo scanning isn't turned on. See Camera scan in the README.", "scanModelMissing": "The scan model is still downloading. Try again in a few minutes.", "scanFailed": "The photo couldn't be read. Try again, or type the ingredients.", "scanRunning": "A photo scan is already running. Wait for it to finish.", "scanBusy": "Too many photo scans. Wait a minute and try again.",
     "usdaKeyMissing": "Basic food search isn't set up yet. The person who runs this app needs to add a free USDA key.",
     "nothingToPlan": "No suitable recipes. Check that their calories are complete and they're marked for the meals you chose.",
     "imageInvalid": "This photo can't be used. Choose a JPEG, PNG or WebP image.", "imageTooLarge": "The photo is too large. The limit is 15 MB.",

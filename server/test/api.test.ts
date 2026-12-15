@@ -578,10 +578,10 @@ describe('API', () => {
     expect((await owner.call('POST', '/api/recipes', recipe({ ingredients }))).status).toBe(200)
     const photo = await sharp({ create: { width: 64, height: 48, channels: 3, background: '#c84' } }).jpeg().toBuffer()
     const scan = (payload: Buffer) => owner.upload('/api/pantry/scan', payload, 'image/jpeg', 'POST')
-    const result = async (id: string) => {
+    const result = async () => {
       for (let i = 0; i < 50; i++) {
-        const res = await owner.call('GET', `/api/pantry/scan/${id}`)
-        if (res.status !== 200 || res.body.done) return res
+        const { body } = await owner.call('GET', '/api/pantry/scan')
+        if (body.scan?.done) return body.scan
         await new Promise((resolve) => setTimeout(resolve, 20))
       }
       throw new Error('The scan never finished')
@@ -610,18 +610,25 @@ describe('API', () => {
     await new Promise<void>((resolve) => ollama.listen(0, '127.0.0.1', resolve))
     vi.stubEnv('OLLAMA_URL', `http://127.0.0.1:${(ollama.address() as AddressInfo).port}/`)
     try {
+      expect((await owner.call('GET', '/api/pantry/scan')).body).toEqual({ scan: null })
       const started = await scan(photo)
-      expect(started.status).toBe(200)
-      expect(await result(started.body.id)).toMatchObject({ status: 200, body: { done: true, ingredients: ['Vejce', 'mouka', 'mléko'] } })
+      expect(started).toMatchObject({ status: 200, body: { done: false, phase: 'waiting' } })
+      // One scan at a time per person.
+      expect((await scan(photo)).body).toEqual({ error: 'scanRunning' })
+      expect(await result()).toMatchObject({ id: started.body.id, done: true, ingredients: ['Vejce', 'mouka', 'mléko'] })
       expect(sent[0]).toMatchObject({ model: 'qwen3-vl:2b-instruct', stream: true, format: { type: 'object' } })
       expect(sent[0].messages[0].images).toHaveLength(1)
       expect(sent[0].messages[0].content).toContain('Vejce')
-      // Other people can't see the result.
-      expect((await ben.call('GET', `/api/pantry/scan/${started.body.id}`)).status).toBe(404)
+      // Other people don't see it, and once seen it's gone.
+      expect((await ben.call('GET', '/api/pantry/scan')).body).toEqual({ scan: null })
+      expect((await ben.call('DELETE', `/api/pantry/scan/${started.body.id}`)).status).toBe(200)
+      expect((await owner.call('GET', '/api/pantry/scan')).body.scan).not.toBeNull()
+      expect((await owner.call('DELETE', `/api/pantry/scan/${started.body.id}`)).status).toBe(200)
+      expect((await owner.call('GET', '/api/pantry/scan')).body).toEqual({ scan: null })
 
       answer = 404
-      const missing = await scan(photo)
-      expect(await result(missing.body.id)).toMatchObject({ status: 502, body: { error: 'scanModelMissing' } })
+      await scan(photo)
+      expect(await result()).toMatchObject({ done: true, error: 'scanModelMissing' })
       expect((await scan(Buffer.from('not a photo'))).body).toEqual({ error: 'imageInvalid' })
     } finally {
       vi.unstubAllEnvs()

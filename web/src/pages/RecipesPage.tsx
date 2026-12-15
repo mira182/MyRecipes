@@ -7,6 +7,7 @@ import {
 } from '@myrecipes/shared'
 import { useHousehold, useRecipes, useShownRecipe, useUser } from '../api.ts'
 import { PantryScan } from '../PantryScan.tsx'
+import { setPantry, usePantry } from '../scanStore.ts'
 import { RecipeImage } from '../RecipeImage.tsx'
 import { Stars } from '../Stars.tsx'
 import { getRecentTags, getRecipeView, rememberTags, setRecipeView, type RecipeView } from '../settings.ts'
@@ -16,8 +17,9 @@ import { ChipInput, Field, isYouTube, NumberInput, Pending, useFormat } from '..
 const QUICK_TAGS = 12
 
 // Kept while the app is open, so the search is still there after viewing a recipe.
-const remembered: { filter: RecipeFilter; pantry: string[]; open: boolean; sort: RecipeSort } =
-  { filter: EMPTY_FILTER, pantry: [], open: false, sort: 'name' }
+// "I have at home" is kept in scanStore.ts, as a camera scan can add to it from anywhere.
+const remembered: { filter: RecipeFilter; open: boolean; sort: RecipeSort } =
+  { filter: EMPTY_FILTER, open: false, sort: 'name' }
 
 export function RecipesPage() {
   const { t, i18n } = useTranslation()
@@ -26,7 +28,7 @@ export function RecipesPage() {
   const shown = useShownRecipe()
   const household = useHousehold()
   const [filter, setFilter] = useState(remembered.filter)
-  const [pantry, setPantry] = useState(remembered.pantry)
+  const pantry = usePantry()
   const [open, setOpen] = useState(remembered.open)
   const [sort, setSort] = useState(remembered.sort)
   const [view, setView] = useState<RecipeView>(getRecipeView)
@@ -35,7 +37,7 @@ export function RecipesPage() {
     setRecipeView(next)
     setView(next)
   }
-  Object.assign(remembered, { filter, pantry, open, sort })
+  Object.assign(remembered, { filter, open, sort })
   const set = (change: Partial<RecipeFilter>) => setFilter((f) => ({ ...f, ...change }))
 
   const originals = recipes.data ?? []
@@ -154,7 +156,7 @@ export function RecipesPage() {
           <ChipInput label={t('search.exclude')} values={filter.exclude} onChange={(exclude) => set({ exclude })} />
           {filter.exclude.length > 0 && <p className="small muted">{t('search.excludeHint')}</p>}
           <ChipInput label={t('search.pantry')} values={pantry} onChange={setPantry} />
-          <PantryScan pantry={pantry} onChange={setPantry} />
+          <PantryScan />
           <p className="small muted">{t('search.pantryHint')}</p>
           <div><button onClick={() => { setFilter(EMPTY_FILTER); setPantry([]) }}>{t('search.clear')}</button></div>
         </div>

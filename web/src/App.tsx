@@ -1,10 +1,11 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router'
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import type { LanguageCode, User } from '@myrecipes/shared'
 import { api, queryClient, useMe } from './api.ts'
 import { Notifications } from './notifications.tsx'
+import { checkScan, onShowRecipes } from './scanStore.ts'
 import { FoodsPage } from './pages/FoodsPage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
 import { PlanPage } from './pages/PlanPage.tsx'
@@ -47,6 +48,17 @@ export function App() {
   }, [me.data, language])
   const online = useOnline()
   const { pathname } = useLocation()
+  const navigate = useNavigate()
+  onShowRecipes(() => navigate('/recipes'))
+  // A camera scan can finish while the app is closed or in the background: show it on return.
+  const signedIn = Boolean(me.data)
+  useEffect(() => {
+    if (!signedIn) return
+    void checkScan()
+    const onShow = () => { if (!document.hidden) void checkScan() }
+    document.addEventListener('visibilitychange', onShow)
+    return () => document.removeEventListener('visibilitychange', onShow)
+  }, [signedIn])
   const { needRefresh: [updateReady], updateServiceWorker } = useRegisterSW()
   // The braces matter: some browsers return a Promise, which React would mistake for a cleanup function.
   useEffect(() => { scrollTo(0, 0) }, [pathname])
