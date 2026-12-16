@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addDays, autoTags, bySection, categoryFromOpenFoodFacts, categoryFromUsda, convertText, displayAmount, EMPTY_FILTER, filterRecipes,
+  addDays, autoTags, bySection, categoryFromOpenFoodFacts, categoryFromUsda, convertText, metricText, displayAmount, EMPTY_FILTER, filterRecipes,
   generatePlan, groupShopping, guessFoodCategory, inCalorieFreeList, isValidBarcode, parseIngredient, parseNumber,
   rankByPantry, recipeNutrition, sameWord, sauceLinks, scaleAmount, scaleText, sortRecipes, stepIngredients, stepTimers, tagsByLastUse, withAutoTags, type Food, type Ingredient, type Recipe,
 } from '../src/index.ts'
@@ -122,6 +122,12 @@ describe('numbers and text conversion', () => {
     ['Add 1-2 tablespoons oil', 'Add 15–30 ml oil'],
     ['Cook for 5 to 10 minutes with 2 eggs', 'Cook for 5 to 10 minutes with 2 eggs'],
   ])('%s', (input, output) => expect(convertText(input)).toBe(output))
+  it('shows text without US units exactly as written', () => {
+    expect(metricText('Add ½ of the sauce and 200 g flour.')).toBe('Add ½ of the sauce and 200 g flour.')
+    expect(metricText('Add ½ cup milk and bake at 350°F.')).toBe('Add 118 ml milk and bake at 175 °C.')
+    expect(metricText('Stir in 1 tbsp of the flour and the paprika.')).toBe('Stir in 8 g of the flour and the paprika.')
+    expect(metricText('Add 2 cups sugar, then 1 cup water.')).toBe('Add 402 g sugar, then 237 ml water.')
+  })
 })
 
 describe('scaling and calories', () => {

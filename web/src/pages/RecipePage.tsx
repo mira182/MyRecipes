@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
-  bySection, recipeNutrition, sauceLinks, scaleAmount, scaleText, toShoppingItems, translateRecipe, type Nutrition, type Recipe,
+  bySection, recipeNutrition, sauceLinks, metricText, scaleAmount, scaleText, toShoppingItems, translateRecipe, type Nutrition, type Recipe,
 } from '@myrecipes/shared'
 import { api, notifyUndo, useAction, useRecipes, useShownRecipe, useUser } from '../api.ts'
 import { notify } from '../notifications.tsx'
@@ -59,7 +59,7 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
   const factor = servings / recipe.servings
   // Only explain the bold amounts when there are some.
   const adjustedText = factor !== 1 &&
-    [...recipe.steps, ...recipe.ingredients.map((i) => i.note)].some((text) => scaleText(text, factor).some((p) => p.scaled))
+    [...recipe.steps, ...recipe.ingredients.map((i) => i.note)].some((text) => scaleText(metricText(text), factor).some((p) => p.scaled))
   const step = (by: number) => setInput(Math.min(1000, Math.max(1, servings + by)))
 
   async function addToShopping() {

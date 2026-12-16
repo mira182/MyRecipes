@@ -137,6 +137,26 @@ const C = String.raw`(?:[°º]|degrees?)?\s*C\b`
 const INCH = String.raw`(?:[\s-]*inch(?:es)?\b|\s*["″])`
 const US_UNIT = String.raw`(fl\.? oz|fluid ounces?|tablespoons?|tbsps?|teaspoons?|tsps?|cups?|pints?|quarts?|gallons?|ounces?|oz|pounds?|lbs?)\b`
 
+/**
+ * Text as it's shown: US units converted to metric, but otherwise exactly as written, so text
+ * without US units keeps its own fractions such as "½".
+ */
+export function metricText(input: string): string {
+  const converted = convertText(input)
+  return converted === plainFractions(input) ? input : converted
+}
+
+/** The weight per ml of a dry food named in the words after an amount, such as " of the flour and …". */
+function dryDensity(after: string): number | null {
+  const words = /^\s+(?:of\s+)?(?:the\s+)?([\p{L}-]+(?:\s+[\p{L}-]+){0,2})/iu.exec(after)?.[1]?.split(/\s+/) ?? []
+  for (let n = words.length; n > 0; n--) {
+    const name = words.slice(0, n).join(' ')
+    const density = densityFor(name)
+    if (density && !isLiquid(name)) return density
+  }
+  return null
+}
+
 /** Converts US temperatures, sizes, weights and volumes inside running text. */
 export function convertText(input: string): string {
   return plainFractions(input)
@@ -150,12 +170,16 @@ export function convertText(input: string): string {
       (_, a: string, b: string) => `${cm(a)} × ${cm(b)} cm`)
     .replace(new RegExp(`(${NUM})${INCH}`, 'gi'), (_, a: string) => `${cm(a)} cm`)
     .replace(new RegExp(`(?:(${NUM})\\s*(?:-|–|to)\\s*)?(?<![\\d/.,])(${NUM})[\\s-]*${US_UNIT}`, 'gi'),
-      (whole: string, low: string | undefined, high: string, word: string) => {
+      (whole: string, low: string | undefined, high: string, word: string, at: number, text: string) => {
         const u = takeUnit(word)
         const top = parseNumber(high)
         const bottom = low ? parseNumber(low) : null
         if (!u || top === null) return whole
-        const start = bottom === null ? '' : `${roundAmount(bottom * u.factor, u.unit)}–`
-        return `${start}${roundAmount(top * u.factor, u.unit)} ${u.unit}`
+        // Spoons and cups of a dry food, such as "1 tbsp of the flour", become grams, as in the ingredients.
+        const density = u.measure && u.unit === 'ml' ? dryDensity(text.slice(at + whole.length)) : null
+        const unit = density ? 'g' : u.unit
+        const factor = u.factor * (density ?? 1)
+        const start = bottom === null ? '' : `${roundAmount(bottom * factor, unit)}–`
+        return `${start}${roundAmount(top * factor, unit)} ${unit}`
       })
 }
