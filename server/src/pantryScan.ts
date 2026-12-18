@@ -22,6 +22,10 @@ import { VISIBLE } from './recipes.ts'
 const geminiKey = () => process.env.GEMINI_API_KEY ?? ''
 // Flash-Lite has the most generous free daily limit, and reads photos well enough for this.
 const geminiModel = () => process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
+// Asked when the first model stays overloaded. Free too, with its own limits.
+const geminiFallback = () => process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.1-flash-lite'
+// Waits before asking again when Gemini is briefly overloaded (503) or fails (500).
+export const geminiRetry = { delaysMs: [2000, 5000] }
 const ollamaUrl = () => process.env.OLLAMA_URL?.replace(/\/+$/, '') ?? ''
 // The default suits a DS920+ (8 GB, a Celeron without AVX): small enough to fit and finish in minutes.
 const model = () => process.env.SCAN_MODEL || 'qwen3-vl:2b-instruct'
@@ -48,7 +52,7 @@ let queue: Promise<unknown> = Promise.resolve()
 let waiting = 0
 
 // Failures the person can do something about, by the error message the code above throws.
-const ERRORS: Record<string, string> = { modelMissing: 'scanModelMissing', scanLimit: 'scanLimit' }
+const ERRORS: Record<string, string> = { modelMissing: 'scanModelMissing', scanLimit: 'scanLimit', scanOverloaded: 'scanOverloaded' }
 
 const Answer = z.object({ ingredients: z.array(z.string()) })
 const ANSWER_SCHEMA = z.toJSONSchema(Answer)
@@ -128,10 +132,8 @@ async function recognize(photo: Buffer, prompt: string, onWriting: () => void): 
   return Answer.parse(JSON.parse(content)).ingredients
 }
 
-/** Asks Gemini. Its answer comes in seconds, so a plain request is enough. */
-async function recognizeWithGemini(photo: Buffer, prompt: string, onWriting: () => void): Promise<string[]> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel()}:generateContent`
-  const res = await fetch(url, {
+async function askGemini(model: string, photo: Buffer, prompt: string): Promise<Response> {
+  return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey() },
     signal: AbortSignal.timeout(120_000),
@@ -140,10 +142,30 @@ async function recognizeWithGemini(photo: Buffer, prompt: string, onWriting: () 
       generationConfig: { temperature: 0, responseMimeType: 'application/json' },
     }),
   })
-  if (res.status === 429) throw new Error('scanLimit')
-  if (!res.ok) throw new Error(`Gemini answered ${res.status}: ${(await res.text()).slice(0, 300)}`)
+}
+
+/**
+ * Asks Gemini. Its answer comes in seconds, so a plain request is enough. The free tier is often
+ * briefly overloaded, so it asks again a few times, then tries the fallback model.
+ */
+async function recognizeWithGemini(photo: Buffer, prompt: string, onWriting: () => void): Promise<string[]> {
+  const models = [geminiModel(), geminiFallback()].filter((m, i, all) => all.indexOf(m) === i)
+  let res: Response | undefined
+  let overloaded = false
+  outer: for (const model of models) {
+    for (const delay of [0, ...geminiRetry.delaysMs]) {
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
+      res = await askGemini(model, photo, prompt)
+      overloaded = res.status === 503 || res.status === 500
+      if (!overloaded) break outer
+      await res.body?.cancel()
+    }
+  }
+  if (overloaded) throw new Error('scanOverloaded')
+  if (res!.status === 429) throw new Error('scanLimit')
+  if (!res!.ok) throw new Error(`Gemini answered ${res!.status}: ${(await res!.text()).slice(0, 300)}`)
   onWriting()
-  const data = await res.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
+  const data = await res!.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
   const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? ''
   // The JSON, even if it came with a sentence around it.
   return Answer.parse(JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1))).ingredients

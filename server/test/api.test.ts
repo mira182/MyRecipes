@@ -9,6 +9,7 @@ import { MIN_PASSWORD_LENGTH, translateRecipe, type FoodInput, type RecipeInput 
 import { buildApp } from '../src/app.ts'
 import { migrate, pool } from '../src/db.ts'
 import { MAX_IMAGE_BYTES } from '../src/images.ts'
+import { geminiRetry } from '../src/pantryScan.ts'
 import { fromOpenFoodFacts, fromUsda } from '../src/foodSearch.ts'
 
 let app: Awaited<ReturnType<typeof buildApp>>
@@ -641,12 +642,16 @@ describe('API', () => {
       vi.stubEnv('GEMINI_API_KEY', 'test-key')
       const asked: { url: string; headers: any; body: any }[] = []
       let geminiStatus = 200
+      // Status by model; the main one can be overloaded while the fallback answers.
+      let mainStatus: number | null = null
+      geminiRetry.delaysMs = [1, 1]
       const realFetch = globalThis.fetch
       vi.stubGlobal('fetch', async (url: string | URL | Request, init?: RequestInit) => {
         if (!String(url).startsWith('https://generativelanguage.googleapis.com/')) return realFetch(url, init)
         asked.push({ url: String(url), headers: init?.headers, body: JSON.parse(String(init?.body)) })
         const text = 'Here you go: {"ingredients": ["Vejce", "máslo"]}'
-        return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }), { status: geminiStatus })
+        const status = mainStatus !== null && String(url).includes('gemini-3.5-flash-lite') ? mainStatus : geminiStatus
+        return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }), { status })
       })
       await scan(photo)
       expect(await result()).toMatchObject({ done: true, ingredients: ['Vejce', 'máslo'] })
@@ -654,6 +659,19 @@ describe('API', () => {
       expect(asked[0]!.headers).toMatchObject({ 'x-goog-api-key': 'test-key' })
       expect(asked[0]!.body.contents[0].parts[0].inlineData).toMatchObject({ mimeType: 'image/jpeg' })
       await owner.call('DELETE', `/api/pantry/scan/${(await result()).id}`)
+      // Overloaded: asked 3 times, then the fallback model answers.
+      mainStatus = 503
+      asked.length = 0
+      await scan(photo)
+      expect(await result()).toMatchObject({ done: true, ingredients: ['Vejce', 'máslo'] })
+      expect(asked.map((a) => a.url.split('/models/')[1])).toEqual([
+        ...Array(3).fill('gemini-3.5-flash-lite:generateContent'), 'gemini-3.1-flash-lite:generateContent'])
+      await owner.call('DELETE', `/api/pantry/scan/${(await result()).id}`)
+      geminiStatus = 503
+      await scan(photo)
+      expect(await result()).toMatchObject({ done: true, error: 'scanOverloaded' })
+      await owner.call('DELETE', `/api/pantry/scan/${(await result()).id}`)
+      mainStatus = null
       geminiStatus = 429
       await scan(photo)
       expect(await result()).toMatchObject({ done: true, error: 'scanLimit' })
