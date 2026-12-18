@@ -56,6 +56,7 @@ const CAN_RATE = `(x.user_id = r.owner_id or x.user_id in
 const ratingInput = z.object({
   rating: z.number().min(1).max(5).refine((n) => Number.isInteger(n * 2), 'Half points only').nullable(),
 })
+const sauceLinkInput = z.object({ section: text(100), sauceId: z.uuid().nullable() })
 
 /** How long a deleted recipe can still be restored. */
 const RESTORABLE = `interval '1 day'`
@@ -74,6 +75,10 @@ export async function visibleRecipes(db: Db, userId: string, id?: string): Promi
        (select avg(x.half_points)::float8 / 2 from recipe_ratings x where x.recipe_id = r.id and ${CAN_RATE}) as rating,
        (select count(*)::int from recipe_ratings x where x.recipe_id = r.id and ${CAN_RATE}) as "ratingCount",
        (select x.half_points::float8 / 2 from recipe_ratings x where x.recipe_id = r.id and x.user_id = $1) as "myRating",
+       coalesce((
+         select json_agg(json_build_object('section', l.section, 'sauceId', l.sauce_id) order by l.section)
+         from recipe_sauce_links l where l.recipe_id = r.id
+       ), '[]') as "sauceLinks",
        coalesce((
          select json_agg(json_build_object(
            'name', i.name, 'amount', i.amount, 'unit', i.unit, 'note', i.note, 'foodId', i.food_id,
@@ -124,6 +129,10 @@ export async function saveRecipe(userId: string, input: RecipeInput, id: string 
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
         [recipeId, position, i.name, i.amount, i.unit, i.note, i.foodId, i.ignoreCalories, i.section])
     }
+    // A sauce link set by hand belongs to a part's heading, so it goes when the heading does.
+    await db.query(
+      `delete from recipe_sauce_links l where l.recipe_id = $1
+       and not exists (select 1 from recipe_ingredients i where i.recipe_id = $1 and i.section = l.section)`, [recipeId])
     return (await visibleRecipes(db, userId, recipeId))[0]!
   })
 }
@@ -183,6 +192,36 @@ export function recipeRoutes(app: FastifyInstance) {
       : `insert into recipe_ratings (user_id, recipe_id, half_points) values ($1, $2, $3)
          on conflict (user_id, recipe_id) do update set half_points = $3, rated_at = now()`,
     rating === null ? [req.user.id, id] : [req.user.id, id, rating * 2])
+    return { ok: true }
+  })
+
+  /**
+   * Links a part of the recipe's ingredients, by its heading, to a recipe the owner can see, or to none
+   * with null, in place of the automatic match. Only the recipe's owner can, as with editing it.
+   */
+  app.put('/api/recipes/:id/sauce-link', async (req) => {
+    const id = idFrom(req.params)
+    const { section, sauceId } = parse(sauceLinkInput, req.body)
+    await transaction(async (db) => {
+      mustAffect(await db.query(
+        `select 1 from recipes r join recipe_ingredients i on i.recipe_id = r.id
+         where r.owner_id = $1 and r.id = $2 and r.deleted_at is null and i.section = $3 limit 1`, [req.user.id, id, section]))
+      if (sauceId !== null) {
+        if (sauceId === id) throw new HttpError(400, 'invalid')
+        await assertVisible(db, req.user.id, sauceId)
+      }
+      await db.query(
+        `insert into recipe_sauce_links (recipe_id, section, sauce_id) values ($1, $2, $3)
+         on conflict (recipe_id, section) do update set sauce_id = excluded.sauce_id`, [id, section, sauceId])
+    })
+    return { ok: true }
+  })
+  /** Puts a part of the ingredients back to the automatic sauce match. */
+  app.delete('/api/recipes/:id/sauce-link', async (req) => {
+    const id = idFrom(req.params)
+    const { section } = parse(z.object({ section: text(100) }), req.query)
+    mustAffect(await pool.query('select 1 from recipes where owner_id = $1 and id = $2 and deleted_at is null', [req.user.id, id]))
+    await pool.query('delete from recipe_sauce_links where recipe_id = $1 and section = $2', [id, section])
     return { ok: true }
   })
 

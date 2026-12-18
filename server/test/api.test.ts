@@ -538,6 +538,38 @@ describe('API', () => {
     // When Anna leaves the household below, Ben's rating stops counting for her recipe.
   })
 
+  it('lets the owner link a part of the ingredients to a sauce by hand, or to none', async () => {
+    const part = (section: string, ...names: string[]) =>
+      names.map((name) => ({ name, amount: null, unit: null, note: '', foodId: null, ignoreCalories: false, section }))
+    const dish = (await anna.call('POST', '/api/recipes', recipe({ title: 'Bowl', shared: true,
+      ingredients: [...part('', 'rice'), ...part('Omáčka:', 'mayo', 'sriracha')] }))).body
+    const sauce = (await anna.call('POST', '/api/recipes', recipe({ title: 'Spicy mayo', category: 'sauce' }))).body
+    const hidden = (await eve.call('POST', '/api/recipes', recipe({ title: 'Eve sauce', category: 'sauce' }))).body
+    expect(dish.sauceLinks).toEqual([])
+    const link = (who: typeof anna, body: object) => who.call('PUT', `/api/recipes/${dish.id}/sauce-link`, body)
+    expect((await link(anna, { section: 'Omáčka:', sauceId: sauce.id })).status).toBe(200)
+    expect((await link(anna, { section: 'Omáčka:', sauceId: null })).status).toBe(200) // Replaces the link.
+    expect((await link(anna, { section: 'Omáčka:', sauceId: sauce.id })).status).toBe(200)
+    expect((await link(anna, { section: 'Dip:', sauceId: sauce.id })).status).toBe(404) // No such part.
+    expect((await link(anna, { section: 'Omáčka:', sauceId: dish.id })).status).toBe(400)
+    expect((await link(anna, { section: 'Omáčka:', sauceId: hidden.id })).status).toBe(404)
+    expect((await link(anna, { section: 'Omáčka:', sauceId: 'x' })).status).toBe(400)
+    expect((await link(ben, { section: 'Omáčka:', sauceId: null })).status).toBe(404) // Only the owner.
+    const mine = async (who: typeof anna) => (await who.call('GET', '/api/recipes')).body.find((r: any) => r.id === dish.id)
+    expect((await mine(ben)).sauceLinks).toEqual([{ section: 'Omáčka:', sauceId: sauce.id }])
+    // Back to the automatic match.
+    const url = `/api/recipes/${dish.id}/sauce-link?section=${encodeURIComponent('Omáčka:')}`
+    expect((await ben.call('DELETE', url)).status).toBe(404)
+    expect((await anna.call('DELETE', url)).status).toBe(200)
+    expect((await mine(anna)).sauceLinks).toEqual([])
+    // A link goes with its part's heading when the recipe is edited.
+    await link(anna, { section: 'Omáčka:', sauceId: null })
+    const edited = (await anna.call('PUT', `/api/recipes/${dish.id}`, recipe({ title: 'Bowl', shared: true,
+      ingredients: [...part('', 'rice'), ...part('Sauce:', 'mayo', 'sriracha')] }))).body
+    expect(edited.sauceLinks).toEqual([])
+    for (const [who, id] of [[anna, dish.id], [anna, sauce.id], [eve, hidden.id]] as const) await who.call('DELETE', `/api/recipes/${id}`)
+  })
+
   it('puts removed shopping items back as they were', async () => {
     await anna.call('POST', '/api/shopping', { items: [{ name: 'Undo eggs', amount: 6, unit: 'pc' }, { name: 'Undo tea', amount: null, unit: null }] })
     const before = (await ben.call('GET', '/api/shopping')).body

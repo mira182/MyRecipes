@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { displayAmount, normalize, parseNumber, scaleText, type Unit } from '@myrecipes/shared'
+import { displayAmount, metricText, normalize, parseNumber, scaleText, type Unit } from '@myrecipes/shared'
 import { errorCode } from './api.ts'
 import { Combobox } from './Combobox.tsx'
 
@@ -257,8 +257,9 @@ export function isYouTube(url: string): boolean {
 }
 
 /** Text with its metric amounts adjusted for the chosen portions. Changed amounts are bold. */
+/** Steps and notes are shown in metric units, like the ingredients, even if they were written in US units. */
 export function Scaled({ text, factor }: { text: string; factor: number }) {
-  return <>{scaleText(text, factor).map((p, i) => (p.scaled ? <strong key={i}>{p.text}</strong> : p.text))}</>
+  return <>{scaleText(metricText(text), factor).map((p, i) => (p.scaled ? <strong key={i}>{p.text}</strong> : p.text))}</>
 }
 
 /** Drawings for icon buttons used on several pages, in a 24×24 box. */

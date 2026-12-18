@@ -95,8 +95,11 @@ export interface Recipe extends RecipeBase {
   ratingCount: number
   /** The signed-in person's own rating, 1 to 5 in half points, or null. */
   myRating: number | null
+  /** Sauce links set by hand for parts of the ingredients, by the part's heading. A null sauce means none. */
+  sauceLinks: SauceLink[]
   ingredients: Ingredient[]
 }
+export interface SauceLink { section: string; sauceId: string | null }
 
 export interface PlanEntry {
   id: string

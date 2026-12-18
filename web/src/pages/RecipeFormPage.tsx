@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
-  amountInBasis, CATEGORIES, convertText, isCalorieFree, MEALS, nameMatches, normalize, parseIngredient, recipeNutrition, tagsByLastUse,
+  amountInBasis, CATEGORIES, convertText, metricText, isCalorieFree, MEALS, nameMatches, normalize, parseIngredient, recipeNutrition, tagsByLastUse,
   type Category, type Food, type Ingredient, type Recipe, type RecipeInput, type Unit, type WebRecipe,
 } from '@myrecipes/shared'
 import { api, queryClient, recipeImageUrl, saveCalorieFree, useAction, useFoods, useHousehold, useRecipes, useUser } from '../api.ts'
@@ -154,7 +154,7 @@ function RecipeForm({ recipe, foods, canShare, allRecipes }: {
     const found = await importing.run(() => api<WebRecipe>('POST', '/recipes/from-link', { url: link.trim() }))
     if (!found) return
     set({ title: found.title, servings: found.servings ?? form.servings, minutes: found.minutes, sourceUrl: found.sourceUrl })
-    setSteps(found.steps.join('\n'))
+    setSteps(found.steps.map(metricText).join('\n'))
     const { added, count } = fromLines(found.ingredients)
     setItems(added.length ? added : [blankRow()])
     setConverted(count)

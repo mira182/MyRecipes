@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   test: {
-    include: ['{shared,server,web}/test/**/*.test.ts'],
+    include: ['{shared,server,web}/test/**/*.test.{ts,tsx}'],
     // API tests use their own database, so they never touch development data.
     env: {
       PGHOST: '127.0.0.1', PGPORT: '5433', PGUSER: 'recipes', PGPASSWORD: 'dev-only',
