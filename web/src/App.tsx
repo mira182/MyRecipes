@@ -6,6 +6,7 @@ import type { LanguageCode, User } from '@myrecipes/shared'
 import { api, queryClient, useMe } from './api.ts'
 import { Notifications } from './notifications.tsx'
 import { checkScan, onShowRecipes } from './scanStore.ts'
+import { TimerBar } from './timers.tsx'
 import { FoodsPage } from './pages/FoodsPage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
 import { PlanPage } from './pages/PlanPage.tsx'
@@ -92,6 +93,7 @@ export function App() {
               ))}
             </nav>
           </header>
+          <TimerBar />
           <main>
             <Routes>
               <Route path="/recipes" element={<RecipesPage />} />

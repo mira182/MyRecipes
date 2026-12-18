@@ -137,7 +137,7 @@
   "cook": {
     "step": "Krok {{n}} z {{count}}", "previous": "Předchozí", "next": "Další", "forStep": "V tomto kroku",
     "done": "Hotovo, uvařeno", "awake": "Během vaření obrazovka nezhasne.",
-    "startTimer": "Minutka: {{time}}", "timers": "Minutky", "timerDone": "Čas vypršel: {{time}}", "stopTimer": "Zastavit minutku: {{time}}"
+    "startTimer": "Minutka: {{time}}", "timers": "Minutky", "timerDone": "Čas vypršel: {{time}}", "stopTimer": "Zastavit minutku: {{time}}", "silence": "Vypnout"
   },
   "plan": {
     "removed": "Odebráno z plánu: {{name}}",

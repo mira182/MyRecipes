@@ -128,7 +128,7 @@
   "cook": {
     "step": "Step {{n}} of {{count}}", "previous": "Previous", "next": "Next", "forStep": "In this step",
     "done": "Done, I cooked it", "awake": "The screen stays on while you cook.",
-    "startTimer": "Timer: {{time}}", "timers": "Timers", "timerDone": "Time's up: {{time}}", "stopTimer": "Stop the timer: {{time}}"
+    "startTimer": "Timer: {{time}}", "timers": "Timers", "timerDone": "Time's up: {{time}}", "stopTimer": "Stop the timer: {{time}}", "silence": "Turn off"
   },
   "plan": {
     "removed": "Removed from the plan: {{name}}",

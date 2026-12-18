@@ -295,6 +295,28 @@ dialog.cooking:not([open]) { display: none; }
 .timers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .timers > li { align-items: center; padding: 0.5rem 0.75rem; }
 .timer-clock { font-size: 1.5rem; }
+.timer-stop { flex: none; }
+/* Timers outside cooking mode: a strip at the top of every page until they're stopped. */
+.timer-bar {
+  position: sticky; top: calc(4rem + env(safe-area-inset-top)); z-index: 9; padding: 0.5rem 0.75rem;
+  background: var(--color-bg); border-bottom: 1px solid var(--color-border);
+}
+@media (min-width: 48rem) { .timer-bar { top: calc(5.5rem + env(safe-area-inset-top)); } }
+.timer-bar .timers { max-width: 48rem; margin: 0 auto; }
+.cooking-columns, .cooking-main, .cooking-side { display: flex; flex-direction: column; gap: 1rem; }
+/* A tablet on the kitchen wall, in landscape: the step on the left, timers and ingredients on the
+   right, and everything big enough to hit with wet fingers from arm's length. */
+@media (orientation: landscape) and (min-width: 56rem) and (pointer: coarse), (orientation: landscape) and (min-width: 72rem) {
+  .cooking-body, .cooking-nav { max-width: 90rem; }
+  .cooking-columns { display: grid; grid-template-columns: 3fr 2fr; gap: 2rem; align-items: start; }
+  .cooking-step { font-size: clamp(1.8rem, 3.2vw, 2.8rem); }
+  .cooking-side { font-size: 1.25rem; }
+  .cooking-head h2 { font-size: 1.8rem; }
+  dialog.cooking button.large { min-height: 5rem; font-size: 1.6rem; }
+  dialog.cooking .cooking-head button.icon, dialog.cooking .timer-stop { min-width: 4rem; min-height: 4rem; font-size: 1.8rem; }
+  dialog.cooking button.primary.timer-stop { font-size: 1.4rem; padding: 0 1.5rem; }
+  dialog.cooking .timer-clock { font-size: 2.2rem; }
+}
 .timer-done { border-color: var(--color-primary); color: var(--color-primary); font-weight: 700; animation: pulse 1s ease-in-out infinite alternate; }
 @keyframes pulse { to { background: color-mix(in srgb, var(--color-primary) 15%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .timer-done { animation: none; } }

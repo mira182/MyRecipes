@@ -3,7 +3,9 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import '../src/settings.ts' // Sets up the English texts.
+import { MemoryRouter } from 'react-router'
 import { CookingMode } from '../src/CookingMode.tsx'
+import { TimerBar } from '../src/timers.tsx'
 import { ingredient, recipe } from './fixtures.ts'
 
 afterEach(() => {
@@ -102,6 +104,45 @@ describe('cooking mode', () => {
 
     fireEvent.click(button('Stop the timer: 10 minutes'))
     expect(screen.queryByRole('list', { name: 'Timers' })).toBeNull()
+  })
+
+  it('keeps ringing an ended timer until it is turned off', async () => {
+    vi.useFakeTimers()
+    const vibrate = vi.fn()
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { vibrate }))
+    open()
+    fireEvent.click(button(/Next/))
+    fireEvent.click(button('⏱ Timer: 10 minutes'))
+    await act(() => vi.advanceTimersByTimeAsync(10 * 60_000 + 500))
+    expect(vibrate).toHaveBeenCalledTimes(1)
+    await act(() => vi.advanceTimersByTimeAsync(10_000))
+    expect(vibrate).toHaveBeenCalledTimes(5)
+
+    fireEvent.click(button('Stop the timer: 10 minutes'))
+    expect(screen.queryByRole('list', { name: 'Timers' })).toBeNull()
+    await act(() => vi.advanceTimersByTimeAsync(10_000))
+    expect(vibrate).toHaveBeenCalledTimes(5)
+  })
+
+  it('keeps timers running after cooking mode is closed, shown on every page', async () => {
+    vi.useFakeTimers()
+    const page = render(<MemoryRouter><TimerBar /></MemoryRouter>)
+    expect(page.container.textContent).toBe('')
+    open()
+    fireEvent.click(button(/Next/))
+    fireEvent.click(button('⏱ Timer: 10 minutes'))
+    // While cooking, the strip behind the dialog and the dialog both list it.
+    cleanup()
+    render(<MemoryRouter><TimerBar /></MemoryRouter>)
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    const timers = screen.getByRole('list', { name: 'Timers' })
+    expect(within(timers).getByText('9:00')).toBeTruthy()
+    expect(within(timers).getByRole('link', { name: 'Tomato soup' }).getAttribute('href')).toBe(`/recipes/${soup.id}`)
+    expect(JSON.parse(localStorage.getItem('myrecipes.timers')!)).toHaveLength(1)
+
+    fireEvent.click(button('Stop the timer: 10 minutes'))
+    expect(screen.queryByRole('list', { name: 'Timers' })).toBeNull()
+    expect(localStorage.getItem('myrecipes.timers')).toBe('[]')
   })
 
   it('says the screen stays on when the browser keeps it awake', async () => {
