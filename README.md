@@ -147,20 +147,22 @@ or quality, edit `server/src/images.ts`; this affects only new uploads.
 ## Camera scan: what I have at home
 
 Under **Filters**, **Take a photo of what I have** opens the phone's camera (or picks a photo on a computer).
-A free vision model running at home looks at the photo with the ingredient names from your recipes, and the
-names it finds are added to **I have at home**, where you can remove wrong ones or type missed ones.
-`rankByPantry` in `shared/src/search.ts` then ranks the recipes. Nothing is paid for and the photo never
-leaves your network or gets stored.
+A vision model looks at the photo with the ingredient names from your recipes, and the names it finds are
+added to **I have at home**, where you can remove wrong ones or type missed ones. `rankByPantry` in
+`shared/src/search.ts` then ranks the recipes. You can leave the app while it works: the result shows up
+as a notification when you come back. Photos are not stored.
 
-To turn it on, add two lines to `.env` and run the deploy again (on the NAS, `sudo docker compose up -d`):
+Turn it on with one of these in `.env`, then restart (on the NAS, `sudo docker compose up -d`):
 
-    COMPOSE_PROFILES=autodeploy,scan
-    OLLAMA_URL=http://ollama:11434
+- **Gemini, free tier (quick):** get a key at https://aistudio.google.com/apikey, without adding billing,
+  and set `GEMINI_API_KEY`. A scan takes seconds. The free tier has a daily limit, and Google may use what
+  is sent to it to improve its products.
+- **Your own hardware (private):** run [Ollama](https://ollama.com) and set `OLLAMA_URL`. For Ollama
+  beside the app, add `scan` to `COMPOSE_PROFILES` and set `OLLAMA_URL=http://ollama:11434`; the app
+  downloads the model, about 2 GB, when it starts. It needs a processor with AVX2. On a Synology
+  DS920+ a photo takes over 30 minutes, so point `OLLAMA_URL` at a faster computer instead.
 
-This starts [Ollama](https://ollama.com) beside the app. The app downloads the model, about 2 GB, the first
-time it starts. A scan needs about 3 GB of free memory and, without a graphics card, can take several
-minutes; the memory is freed 5 minutes after the last scan. On a stronger machine,
-`SCAN_MODEL=qwen3-vl:4b-instruct` is more accurate. The code is in `server/src/pantryScan.ts`.
+The code is in `server/src/pantryScan.ts`.
 
 ## Develop
 

@@ -13,7 +13,9 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       REGISTRATION: ${REGISTRATION:-invite}
       USDA_API_KEY: ${USDA_API_KEY:-}
-      # The camera scan, with the scan profile below. Empty turns it off.
+      # The camera scan: a free Gemini key, or Ollama with the scan profile below. Empty turns it off.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
       OLLAMA_URL: ${OLLAMA_URL:-}
       SCAN_MODEL: ${SCAN_MODEL:-}
       # The HTTPS address people open, if a proxy changes the Host header.

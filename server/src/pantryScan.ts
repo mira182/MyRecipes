@@ -10,18 +10,25 @@ import { MAX_IMAGE_BYTES } from './images.ts'
 import { VISIBLE } from './recipes.ts'
 
 /**
- * The camera "what I have at home" scan, with a free vision model that runs at home in Ollama
- * (the `scan` profile in compose.yml). Nothing leaves the home network and the photo is not stored.
+ * The camera "what I have at home" scan. It sends the photo to one of two free vision models:
+ * - Gemini, Google's cloud API, on its free tier (GEMINI_API_KEY). Fast, but Google may use the photos.
+ * - A model at home in Ollama (OLLAMA_URL, the `scan` profile in compose.yml). Private, but needs a
+ *   reasonably fast computer: on a NAS without AVX2 a photo takes over 30 minutes.
+ * Gemini is used when both are set. The photo is not stored.
  *
- * On a NAS without a graphics card a scan can take a few minutes, longer than proxies wait for an
- * answer. So POST starts a scan and returns its id, and the web app asks GET for the result.
- * Scans run one at a time, to keep memory use low.
+ * A scan can take minutes at home, longer than proxies wait for an answer. So POST starts a scan,
+ * the server keeps each person's latest one, and the web app asks GET for it. Scans run one at a time.
  */
+const geminiKey = () => process.env.GEMINI_API_KEY ?? ''
+// Flash-Lite has the most generous free daily limit, and reads photos well enough for this.
+const geminiModel = () => process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
 const ollamaUrl = () => process.env.OLLAMA_URL?.replace(/\/+$/, '') ?? ''
 // The default suits a DS920+ (8 GB, a Celeron without AVX): small enough to fit and finish in minutes.
 const model = () => process.env.SCAN_MODEL || 'qwen3-vl:2b-instruct'
 // Fewer pixels make a scan much faster on a CPU, and are still enough to tell foods apart.
 const LONGEST_SIDE = 768
+// Gemini handles bigger photos quickly, and more detail helps with small items.
+const GEMINI_LONGEST_SIDE = 1280
 // The person's most used ingredient names, so the answer matches their recipes. Kept short, as a
 // long prompt slows a small model down.
 const MOST_KNOWN = 150
@@ -40,13 +47,16 @@ const scans = new Map<string, Scan>()
 let queue: Promise<unknown> = Promise.resolve()
 let waiting = 0
 
+// Failures the person can do something about, by the error message the code above throws.
+const ERRORS: Record<string, string> = { modelMissing: 'scanModelMissing', scanLimit: 'scanLimit' }
+
 const Answer = z.object({ ingredients: z.array(z.string()) })
 const ANSWER_SCHEMA = z.toJSONSchema(Answer)
 
-async function shrink(upload: Buffer): Promise<Buffer> {
+async function shrink(upload: Buffer, longest: number): Promise<Buffer> {
   try {
     return await sharp(upload, { limitInputPixels: 120_000_000 }).autoOrient()
-      .resize({ width: LONGEST_SIDE, height: LONGEST_SIDE, fit: 'inside', withoutEnlargement: true })
+      .resize({ width: longest, height: longest, fit: 'inside', withoutEnlargement: true })
       .jpeg({ quality: 80 }).toBuffer()
   } catch {
     throw new HttpError(400, 'imageInvalid')
@@ -118,9 +128,30 @@ async function recognize(photo: Buffer, prompt: string, onWriting: () => void): 
   return Answer.parse(JSON.parse(content)).ingredients
 }
 
+/** Asks Gemini. Its answer comes in seconds, so a plain request is enough. */
+async function recognizeWithGemini(photo: Buffer, prompt: string, onWriting: () => void): Promise<string[]> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel()}:generateContent`
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey() },
+    signal: AbortSignal.timeout(120_000),
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'image/jpeg', data: photo.toString('base64') } }, { text: prompt }] }],
+      generationConfig: { temperature: 0, responseMimeType: 'application/json' },
+    }),
+  })
+  if (res.status === 429) throw new Error('scanLimit')
+  if (!res.ok) throw new Error(`Gemini answered ${res.status}: ${(await res.text()).slice(0, 300)}`)
+  onWriting()
+  const data = await res.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
+  const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? ''
+  // The JSON, even if it came with a sentence around it.
+  return Answer.parse(JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1))).ingredients
+}
+
 /** Downloads the model when the server starts, so the first scan doesn't have to. Several GB, once. */
 export async function prepareScanModel(log: FastifyBaseLogger) {
-  if (!ollamaUrl()) return
+  if (!ollamaUrl() || geminiKey()) return
   try {
     const res = await post('/api/pull', { model: model(), stream: true }, 6 * 60 * 60_000)
     if (res.statusCode !== 200) {
@@ -138,12 +169,13 @@ export async function prepareScanModel(log: FastifyBaseLogger) {
 export function pantryScanRoutes(app: FastifyInstance) {
   const upload = { bodyLimit: MAX_IMAGE_BYTES, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }
   app.post('/api/pantry/scan', upload, async (req) => {
-    if (!ollamaUrl()) throw new HttpError(503, 'scanNotSetUp')
+    const gemini = Boolean(geminiKey())
+    if (!gemini && !ollamaUrl()) throw new HttpError(503, 'scanNotSetUp')
     if (!Buffer.isBuffer(req.body)) throw new HttpError(400, 'imageInvalid')
     const userId = req.user.id
     if (scans.get(userId)?.done === false) throw new HttpError(409, 'scanRunning')
     if (waiting >= MOST_WAITING) throw new HttpError(429, 'scanBusy')
-    const [photo, known] = await Promise.all([shrink(req.body), knownNames(userId)])
+    const [photo, known] = await Promise.all([shrink(req.body, gemini ? GEMINI_LONGEST_SIDE : LONGEST_SIDE), knownNames(userId)])
     const scan: Scan = { id: randomUUID(), startedAt: new Date().toISOString(), done: false, phase: 'waiting' }
     scans.set(userId, scan)
     const prompt = scanPrompt(known, req.user.language ?? 'cs')
@@ -155,11 +187,11 @@ export function pantryScanRoutes(app: FastifyInstance) {
     queue = queue.then(async () => {
       try {
         update({ phase: 'reading' })
-        const found = await recognize(photo, prompt, () => update({ phase: 'writing' }))
+        const found = await (gemini ? recognizeWithGemini : recognize)(photo, prompt, () => update({ phase: 'writing' }))
         update({ done: true, phase: undefined, ingredients: pantryFromScan(found, known) })
       } catch (err) {
         req.log.warn({ err }, 'pantry scan failed')
-        update({ done: true, phase: undefined, error: (err as Error).message === 'modelMissing' ? 'scanModelMissing' : 'scanFailed' })
+        update({ done: true, phase: undefined, error: ERRORS[(err as Error).message] ?? 'scanFailed' })
       } finally {
         waiting--
         setTimeout(() => { if (scans.get(userId)?.id === scan.id) scans.delete(userId) }, KEEP_RESULT_MS).unref()

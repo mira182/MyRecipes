@@ -635,7 +635,31 @@ describe('API', () => {
       await scan(photo)
       expect(await result()).toMatchObject({ done: true, error: 'scanModelMissing' })
       expect((await scan(Buffer.from('not a photo'))).body).toEqual({ error: 'imageInvalid' })
+
+      // With a Gemini key, Gemini is asked instead.
+      await owner.call('DELETE', `/api/pantry/scan/${(await result()).id}`)
+      vi.stubEnv('GEMINI_API_KEY', 'test-key')
+      const asked: { url: string; headers: any; body: any }[] = []
+      let geminiStatus = 200
+      const realFetch = globalThis.fetch
+      vi.stubGlobal('fetch', async (url: string | URL | Request, init?: RequestInit) => {
+        if (!String(url).startsWith('https://generativelanguage.googleapis.com/')) return realFetch(url, init)
+        asked.push({ url: String(url), headers: init?.headers, body: JSON.parse(String(init?.body)) })
+        const text = 'Here you go: {"ingredients": ["Vejce", "máslo"]}'
+        return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }), { status: geminiStatus })
+      })
+      await scan(photo)
+      expect(await result()).toMatchObject({ done: true, ingredients: ['Vejce', 'máslo'] })
+      expect(asked[0]!.url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent')
+      expect(asked[0]!.headers).toMatchObject({ 'x-goog-api-key': 'test-key' })
+      expect(asked[0]!.body.contents[0].parts[0].inlineData).toMatchObject({ mimeType: 'image/jpeg' })
+      await owner.call('DELETE', `/api/pantry/scan/${(await result()).id}`)
+      geminiStatus = 429
+      await scan(photo)
+      expect(await result()).toMatchObject({ done: true, error: 'scanLimit' })
+      expect(sent).toHaveLength(2) // Ollama wasn't asked.
     } finally {
+      vi.unstubAllGlobals()
       vi.unstubAllEnvs()
       ollama.close()
     }
