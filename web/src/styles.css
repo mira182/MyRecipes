@@ -330,3 +330,13 @@ dialog.cooking:not([open]) { display: none; }
 .rate-slot button:focus-visible { outline: 2px solid var(--color-link); outline-offset: 1px; }
 /* "Recipe →" after a sauce's part of the ingredients, leading to the sauce saved as its own recipe. */
 .sauce-link { font-size: 0.9rem; font-weight: 600; margin-left: 0.4rem; white-space: nowrap; }
+
+/* Shown while a camera scan is running. Without motion, the text alone says it's working. */
+.scan-status { display: flex; align-items: center; gap: 0.5rem; }
+.spinner {
+  flex: none; width: 1.1rem; height: 1.1rem; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--color-primary) 25%, transparent);
+  border-top-color: var(--color-primary); animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }

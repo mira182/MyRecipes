@@ -42,8 +42,9 @@ export function PantryScan() {
         onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = '' }} />
       <div><button type="button" disabled={sending || Boolean(scan)} onClick={() => input.current?.click()}>{t('search.scan')}</button></div>
       {(sending || scan) && (
-        <p className="small muted" role="status">
-          {t(`search.scanPhase.${scan?.phase ?? 'waiting'}`)} {scan && t('search.scanMinutes', { count: minutes })}
+        <p className="small muted scan-status" role="status">
+          <span className="spinner" aria-hidden="true" />
+          <span>{t(`search.scanPhase.${scan?.phase ?? 'waiting'}`)} {minutes > 0 && t('search.scanMinutes', { count: minutes })}</span>
         </p>
       )}
       <ErrorText code={error} />
