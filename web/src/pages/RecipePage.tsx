@@ -102,7 +102,11 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
 
   return (
     <article className="stack">
-      <Link to="/recipes">← {t('recipe.back')}</Link>
+      {/* Start cooking is up here, beside the way back, so it's there without scrolling past the photo. */}
+      <div className="row between">
+        <Link to="/recipes">← {t('recipe.back')}</Link>
+        {recipe.steps.length > 0 && <button className="primary" onClick={() => setCooking(true)}>{t('recipe.cook')}</button>}
+      </div>
       <RecipeImage recipe={recipe} size="full" />
       <div className="stack-s">
         {/* On phones the icons get their own line under the title; on larger screens they sit beside it. */}
@@ -231,10 +235,7 @@ function RecipeDetail({ recipe: original }: { recipe: Recipe }) {
           ))}
         </section>
         <section className="panel stack-s">
-          <div className="row between">
-            <h2>{t('recipe.steps')}</h2>
-            {recipe.steps.length > 0 && <button className="primary" onClick={() => setCooking(true)}>{t('recipe.cook')}</button>}
-          </div>
+          <h2>{t('recipe.steps')}</h2>
           {recipe.steps.length
             ? <ol className="steps">{recipe.steps.map((s, i) => <li key={i}><Scaled text={s} factor={factor} /></li>)}</ol>
             : <p className="muted">{t('recipe.noSteps')}</p>}
