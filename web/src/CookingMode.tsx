@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { scaleAmount, stepIngredients, stepTimers, type Recipe } from '@myrecipes/shared'
+import { bySection, scaleAmount, stepIngredients, stepTimers, type Recipe } from '@myrecipes/shared'
 import { startTimer, TimerList, useScreenAwake } from './timers.tsx'
 import { Scaled, useFormat } from './ui.tsx'
 
@@ -70,14 +70,20 @@ export function CookingMode({ recipe, servings, onClose, onCooked }: {
             {used.length > 0 && (
               <section className="panel stack-s">
                 <h3 className="muted">{t('cook.forStep')}</h3>
-                <ul className="lines">
-                  {used.map((i, n) => (
-                    <li className="ingredient" key={n}>
-                      <span className="num">{format.amount(i.amount === null ? null : scaleAmount(i.amount, recipe.servings, servings), i.unit)}</span>
-                      <span>{i.name}{i.note && <span className="muted small"> (<Scaled text={i.note} factor={factor} />)</span>}</span>
-                    </li>
-                  ))}
-                </ul>
+                {/* Under their part's heading, as the same ingredient can be in both the dough and the glaze. */}
+                {bySection(used).map((group, g) => (
+                  <div className="stack-s" key={g}>
+                    {group.section && <h4>{group.section}</h4>}
+                    <ul className="lines">
+                      {group.items.map((i, n) => (
+                        <li className="ingredient" key={n}>
+                          <span className="num">{format.amount(i.amount === null ? null : scaleAmount(i.amount, recipe.servings, servings), i.unit)}</span>
+                          <span>{i.name}{i.note && <span className="muted small"> (<Scaled text={i.note} factor={factor} />)</span>}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
               </section>
             )}
           </div>

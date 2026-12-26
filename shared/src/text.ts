@@ -32,11 +32,25 @@ export function nameMatches(name: string, query: string): boolean {
  * The ingredients a recipe step mentions, for cooking mode. Steps usually shorten names ("add the
  * chicken" for "chicken breasts"), so one word of the name is enough. Short and joining words, such
  * as "of" or "and", are ignored.
+ *
+ * An ingredient used in several parts, such as cocoa in both the dough and the glaze, is listed only
+ * for the parts the step is about: those it names, or else those with another ingredient it names in
+ * full. When neither tells, every part's amount is listed.
  */
-export function stepIngredients<T extends { name: string }>(step: string, ingredients: T[]): T[] {
+export function stepIngredients<T extends { name: string; section: string }>(step: string, ingredients: T[]): T[] {
   const said = words(step)
-  const telling = (w: string) => w.length >= 3 && !JOINING_WORDS.has(w)
-  return ingredients.filter((i) => words(i.name).some((w) => telling(w) && said.some((s) => sameWord(s, w))))
+  const inStep = (w: string) => said.some((s) => sameWord(s, w))
+  const tellingWords = (text: string) => words(text).filter((w) => w.length >= 3 && !JOINING_WORDS.has(w))
+  const used = ingredients.filter((i) => tellingWords(i.name).some(inStep))
+
+  const partsOf = (i: T) => new Set(used.filter((u) => normalize(u.name) === normalize(i.name)).map((u) => u.section))
+  const repeated = new Set(used.filter((i) => partsOf(i).size > 1))
+  if (!repeated.size) return used
+  let parts = new Set(ingredients.map((i) => i.section).filter((s) => tellingWords(s).some(inStep)))
+  if (!parts.size) {
+    parts = new Set(used.filter((i) => !repeated.has(i) && tellingWords(i.name).every(inStep)).map((i) => i.section))
+  }
+  return used.filter((i) => !repeated.has(i) || parts.has(i.section) || ![...partsOf(i)].some((s) => parts.has(s)))
 }
 /** Already without accents, as words() returns them. */
 const JOINING_WORDS = new Set(['and', 'the', 'for', 'with', 'nebo', 'pro', 'bez', 'jako', 'dle', 'podle'])

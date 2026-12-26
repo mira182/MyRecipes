@@ -85,6 +85,19 @@ describe('cooking mode', () => {
     expect(screen.getByText('60 g').tagName).toBe('STRONG')
   })
 
+  it('puts the ingredients under the heading of their part', () => {
+    open({ recipe: recipe({
+      servings: 2, steps: ['Add the cocoa.'],
+      ingredients: [
+        ingredient({ name: 'cocoa', amount: 20, unit: 'g', section: 'Dough' }),
+        ingredient({ name: 'cocoa', amount: 5, unit: 'g', section: 'Glaze' }),
+      ],
+    }) })
+    const under = (part: string) => screen.getByRole('heading', { name: part }).parentElement!.textContent
+    expect(under('Dough')).toBe('Dough20 gcocoa')
+    expect(under('Glaze')).toBe('Glaze5 gcocoa')
+  })
+
   it('runs a timer mentioned in a step, also while on other steps, and says when it ends', async () => {
     vi.useFakeTimers()
     open()

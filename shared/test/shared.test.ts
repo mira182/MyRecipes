@@ -378,11 +378,28 @@ describe('favourites and cooking', () => {
     expect(filterRecipes(list, { ...EMPTY_FILTER, bookmarks: true }, 'me').map((r) => r.id)).toEqual(['c'])
   })
   it('finds the ingredients a step mentions', () => {
-    const ingredients = [{ name: 'kuřecí prsa' }, { name: 'olivový olej' }, { name: 'salt and pepper' }, { name: 'rice' }]
+    const ingredients = ['kuřecí prsa', 'olivový olej', 'salt and pepper', 'rice'].map((name) => ({ name, section: '' }))
     const names = (step: string) => stepIngredients(step, ingredients).map((i) => i.name)
     expect(names('Prsa osolte a opečte na oleji.')).toEqual(['kuřecí prsa', 'olivový olej'])
     expect(names('Season with pepper and serve with rice.')).toEqual(['salt and pepper', 'rice'])
     expect(names('Stir and cook for 5 minutes.')).toEqual([])
+  })
+  it('lists an ingredient used in several parts only for the part a step is about', () => {
+    const dough = ['kakaa', 'arašídového prášku PB2', 'sladidla', 'kaseinového proteinu', 'syrovátkového proteinu', 'prášku do pečiva']
+    const glaze = ['kakaa', 'arašídového prášku PB2', 'kaseinového proteinu']
+    const ingredients = [...dough.map((name) => ({ name, section: 'Těsto' })), ...glaze.map((name) => ({ name, section: 'Poleva' }))]
+    const used = (step: string, section: string) => stepIngredients(step, ingredients).filter((i) => i.section === section).map((i) => i.name)
+    // The sweetener is only in the dough.
+    const mix = 'Smíchejte kakao, arašídový prášek PB2, sladidlo, oba proteiny a prášek do pečiva.'
+    expect(used(mix, 'Těsto')).toEqual(dough)
+    expect(used(mix, 'Poleva')).toEqual([])
+    // The step names the part.
+    const coat = 'Na polevu smíchejte kakao s arašídovým práškem PB2.'
+    expect(used(coat, 'Poleva')).toEqual(['kakaa', 'arašídového prášku PB2'])
+    expect(used(coat, 'Těsto')).not.toContain('kakaa')
+    // Nothing tells which part it is, so both amounts are listed.
+    expect(used('Přidejte kakao.', 'Těsto')).toEqual(['kakaa'])
+    expect(used('Přidejte kakao.', 'Poleva')).toEqual(['kakaa'])
   })
 })
 
